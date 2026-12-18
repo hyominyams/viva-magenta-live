@@ -13,6 +13,10 @@
                           recording is rebuilt into smooth 60 fps
                ?rec=step  nothing moves on its own: each Stage.step() is one 1/60 s frame
                           (a headless browser renders the promo frame by frame)
+               ?ppt       PowerPoint mode (on by itself inside the add-in, ?ppt=0 turns it off):
+                          PowerPoint puts only ~15 new pictures a second of an add-in on screen,
+                          so the page works at 30 per second and canvases stop at 1.25 canvas
+                          pixels per design pixel. Half the work, nothing visible lost.
    ========================================================================== */
 (function () {
   'use strict';
@@ -20,6 +24,11 @@
   const W = 1920;
   const H = 1080;
   const params = new URLSearchParams(location.search);
+  const pptParam = params.get('ppt');
+  const IN_PPT = pptParam !== null
+    ? pptParam !== '0'
+    : window.parent !== window && (/^live-slide/.test(window.name) || /\/addin\/(\?|#|$)/.test(document.referrer));
+  const K_MAX = IN_PPT ? 1.25 : Infinity; // canvas pixels per design pixel
   const resizeFns = [];
   const readyFns = [];
   const enterFns = [];
@@ -36,6 +45,7 @@
     oy: 0,
     dpr: Math.min(window.devicePixelRatio || 1, 2),
     still: params.has('still'),
+    ppt: IN_PPT,
     fps: 60,
     cursor: { grow: false },
     pointer: { x: W / 2, y: H / 2, vx: 0, vy: 0, inside: false, down: false, lastMove: -1e9 },
@@ -119,7 +129,7 @@
     Stage.scale = s;
     Stage.ox = (vw - W * s) / 2;
     Stage.oy = (vh - H * s) / 2;
-    Stage.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    Stage.dpr = Math.min(window.devicePixelRatio || 1, 2, K_MAX / s);
     Stage.el.style.transform = `translate(${Stage.ox}px, ${Stage.oy}px) scale(${s})`;
     resizeFns.forEach((fn) => fn(Stage));
   }
@@ -159,6 +169,8 @@
   const STEP = 1000 / 60;
   let simMs = 0;
   let lastStep = -1e9;
+  let lastRun = -1e9;
+  const RUN_MS = IN_PPT && !REC ? 1000 / 30 : 0; // PowerPoint mode: 30 frames a second
   let frozen = false;
   Stage.freeze = () => (frozen = true); // stop drawing for good (a finished demo slide)
   Stage.rec = REC;
@@ -169,6 +181,8 @@
   if (REC && window.gsap) {
     gsap.ticker.remove(gsap.updateRoot);
     gsapBase = gsap.ticker.time;
+  } else if (RUN_MS && window.gsap) {
+    gsap.ticker.fps(30);
   }
   function recStep() {
     simMs += STEP;
@@ -222,6 +236,9 @@
     if (REC) {
       if (now - lastStep < REC_MS) return;
       lastStep = now;
+    } else if (RUN_MS) {
+      if (now - lastRun < RUN_MS - 4) return; // 4 ms slack: a 60 Hz screen runs every 2nd frame
+      lastRun = now;
     }
     let dt = Math.min(0.05, (now - last) / 1000);
     last = now;
