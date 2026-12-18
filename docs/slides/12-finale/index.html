@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>12 · 감사합니다</title>
+<link rel="stylesheet" href="../../shared/theme.css">
+<style>
+  .side { position: absolute; inset: 0; overflow: hidden; }
+  .side.classic {
+    background: radial-gradient(ellipse 70% 60% at 50% 45%, #FFFFFF 0%, #FBEDF0 55%, #F6D3DB 100%);
+    color: var(--ink);
+  }
+  .side.noir {
+    background:
+      repeating-linear-gradient(0deg, rgba(255, 255, 255, .035) 0 2px, rgba(0, 0, 0, 0) 2px 7px),
+      radial-gradient(ellipse 60% 55% at 50% 45%, rgba(255, 31, 90, .22), rgba(12, 7, 8, 0) 70%),
+      var(--noir);
+    color: #fff;
+    clip-path: inset(0 0 0 960px);
+  }
+  .content {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transform-origin: 960px 330px;
+  }
+  .sq { width: 132px; height: 132px; border: 14px solid var(--magenta); margin-bottom: 64px; }
+  .noir .sq { border-color: var(--neon); box-shadow: 0 0 40px rgba(255, 31, 90, .6), inset 0 0 30px rgba(255, 31, 90, .4); }
+  .thanks { margin: 0; font: 800 168px/1 var(--font-ko); letter-spacing: -.05em; color: var(--magenta); }
+  .noir .thanks { color: #fff; text-shadow: 0 0 34px rgba(255, 31, 90, .75), 0 0 2px #fff; }
+  .sub { margin-top: 40px; font: 600 36px/1 var(--font-en); letter-spacing: .02em; }
+  .noir .sub { font-family: var(--font-mono); font-weight: 700; color: var(--neon); letter-spacing: .08em; text-transform: uppercase; font-size: 30px; }
+  .qa {
+    margin-top: 44px;
+    padding: 14px 30px;
+    border: 3px solid currentColor;
+    font: 700 24px/1 var(--font-ko);
+    letter-spacing: -.01em;
+  }
+  .noir .qa { color: var(--acid); }
+  .tag {
+    position: absolute;
+    top: 60px;
+    font: 700 20px/1 var(--font-mono);
+    letter-spacing: .2em;
+  }
+  .classic .tag { left: 72px; color: var(--magenta); }
+  .noir .tag { right: 72px; color: var(--neon); }
+
+  .divider {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 4px;
+    height: 1080px;
+    margin-left: -2px;
+    background: #fff;
+    mix-blend-mode: difference;
+    z-index: 20;
+  }
+  .handle {
+    position: absolute;
+    left: 0;
+    top: 930px;
+    width: 70px;
+    height: 70px;
+    margin: -35px 0 0 -35px;
+    border: 6px solid #fff;
+    transform: rotate(45deg);
+    mix-blend-mode: difference;
+    z-index: 21;
+  }
+  #burst { z-index: 30; pointer-events: none; }
+  .flash { position: absolute; inset: 0; background: #fff; opacity: 0; z-index: 29; pointer-events: none; }
+  .stage .hint { color: #fff; mix-blend-mode: difference; z-index: 25; }
+</style>
+</head>
+<body class="theme-classic">
+<div class="stage">
+  <div class="side classic">
+    <div class="tag">CLASSIC</div>
+    <div class="content"><div class="sq"></div><h1 class="thanks">감사합니다</h1><div class="sub">Viva Magenta Live</div><div class="qa">질문 받겠습니다</div></div>
+  </div>
+  <div class="side noir" id="noir">
+    <div class="tag">NOIR</div>
+    <div class="content"><div class="sq"></div><h1 class="thanks">감사합니다</h1><div class="sub">Viva Magenta Live</div><div class="qa">질문 받겠습니다</div></div>
+  </div>
+  <div class="divider" id="divider"></div>
+  <div class="handle" id="handle" data-cursor></div>
+  <div class="flash" id="flash"></div>
+  <canvas class="layer" id="burst"></canvas>
+  <div class="hint"><i></i>가운데 선을 끌어 보세요 · 다른 곳을 클릭하면 피날레</div>
+</div>
+
+<script src="../../vendor/gsap.min.js"></script>
+<script src="../../shared/stage.js"></script>
+<script src="../../shared/fx.js"></script>
+<script src="../../shared/raspberry.js"></script>
+<script>
+(function () {
+  'use strict';
+  const W = Stage.W, H = Stage.H;
+  const noir = document.getElementById('noir');
+  const divider = document.getElementById('divider');
+  const handle = document.getElementById('handle');
+  const contents = [...document.querySelectorAll('.content')];
+  const canvas = document.getElementById('burst');
+  let ctx;
+  Stage.onResize(() => (ctx = Stage.fitCanvas(canvas)));
+
+  /* ---------- the Classic | Noir split ---------- */
+  let X = 960, TX = 960, dragging = false, introSweep = { v: 0 };
+  function onDivider(p) { return Math.abs(p.x - X) < 70; }
+  Stage.el.addEventListener('pointerdown', (e) => {
+    const p = Stage.toStage(e.clientX, e.clientY);
+    if (onDivider(p)) {
+      dragging = true;
+      Stage.cursor.grow = true;
+    } else {
+      finale(p);
+    }
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    TX = Fx.clamp(Stage.toStage(e.clientX, e.clientY).x, 0, W);
+  });
+  window.addEventListener('pointerup', () => {
+    dragging = false;
+    Stage.cursor.grow = false;
+  });
+
+  /* ---------- finale: collapse into the square, then a raspberry burst ---------- */
+  const sprites = [];
+  for (let i = 0; i < 8; i++) sprites.push(Raspberry.sprite(160, 900 + i * 11));
+  let parts = [];
+  let busy = false;
+  function finale(p) {
+    if (busy) return;
+    busy = true;
+    const tl = gsap.timeline({ onComplete: () => (busy = false) });
+    tl.to(contents, { scale: 0, rotate: 90, opacity: 0, duration: 0.55, ease: 'power3.in' }, 0)
+      .fromTo('#flash', { opacity: 0 }, { opacity: 0.9, duration: 0.08 }, 0.55)
+      .to('#flash', { opacity: 0, duration: 0.7, ease: 'power2.out' }, 0.63)
+      .add(() => burst(960, 400), 0.58)
+      .fromTo(contents, { scale: 0.4, rotate: -20, opacity: 0 }, { scale: 1, rotate: 0, opacity: 1, duration: 1.4, ease: 'elastic.out(1, .5)' }, 1.5);
+  }
+  function burst(x, y) {
+    for (let i = 0; i < 70; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = 500 + Math.random() * 1300;
+      parts.push({
+        x, y,
+        vx: Math.cos(a) * s,
+        vy: Math.sin(a) * s - 500,
+        r: Math.random() * 6,
+        vr: (Math.random() - 0.5) * 10,
+        size: 50 + Math.random() * 70,
+        sp: sprites[i % sprites.length],
+        life: 0,
+      });
+    }
+  }
+
+  Stage.loop((dt, t) => {
+    // divider: dragged, or sweeping on its own when idle
+    if (!dragging && Stage.idle(2200) && !busy) TX = 960 + Math.sin(t * 0.55) * 560 * introSweep.v;
+    X += (TX - X) * 0.14;
+    noir.style.clipPath = `inset(0 0 0 ${X.toFixed(1)}px)`;
+    divider.style.transform = `translateX(${X}px)`;
+    handle.style.left = X + 'px';
+
+    // burst particles
+    const k = Stage.scale * Stage.dpr;
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    for (const p of parts) {
+      p.life += dt;
+      p.vy += 1900 * dt;
+      p.vx *= 0.995;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.r += p.vr * dt;
+      const c = Math.cos(p.r) * k, s = Math.sin(p.r) * k;
+      ctx.setTransform(c, s, -s, c, p.x * k, p.y * k);
+      ctx.drawImage(p.sp, -p.size / 2, -p.size / 2, p.size, p.size);
+    }
+    parts = parts.filter((p) => p.y < H + 200 && p.life < 5);
+  });
+
+  Stage.onEnter(() => {
+    X = TX = 960;
+    const tl = gsap.timeline();
+    tl.from(contents, { opacity: 0, scale: 0.9, duration: 1.2, ease: 'expo.out' }, 0)
+      .from('.sq', { rotate: -180, scale: 0, duration: 1.2, ease: 'back.out(1.6)' }, 0.1)
+      .from('.thanks', { yPercent: 40, opacity: 0, duration: 1, ease: 'expo.out' }, 0.3)
+      .from('.sub, .qa', { opacity: 0, y: 20, duration: 0.8, stagger: 0.1, ease: 'power2.out' }, 0.6)
+      .from('.tag', { opacity: 0, duration: 0.6 }, 0.8)
+      .from(['#divider', '#handle'], { opacity: 0, duration: 0.6 }, 0.9)
+      .fromTo(introSweep, { v: 0 }, { v: 1, duration: 2.5, ease: 'power2.inOut' }, 1.2)
+      .fromTo('.hint', { opacity: 0 }, { opacity: 0.85, duration: 0.8 }, 1.6);
+    if (Stage.still) {
+      tl.progress(1);
+      X = TX = 960;
+      noir.style.clipPath = 'inset(0 0 0 960px)';
+      divider.style.transform = 'translateX(960px)';
+      handle.style.left = '960px';
+    }
+  });
+})();
+</script>
+</body>
+</html>

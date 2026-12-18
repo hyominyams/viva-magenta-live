@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>07 · 세 단계</title>
+<link rel="stylesheet" href="../../shared/theme.css">
+<style>
+  .stage { background: #fff; }
+  svg.layer { width: 1920px; height: 1080px; overflow: visible; }
+  .grp { transition: opacity .45s var(--ease-out); }
+  .groups:hover .grp:not(:hover) { opacity: .38; }
+  .shell {
+    fill: var(--blush);
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: transform .7s var(--ease-out);
+  }
+  .grp:hover .shell { transform: scale(1.06); }
+  .cell { fill: var(--magenta); }
+  .cell-label {
+    font: 700 23px var(--font-ko);
+    fill: #fff;
+    text-anchor: middle;
+    dominant-baseline: central;
+    letter-spacing: -.02em;
+  }
+  .step {
+    font: 600 26px var(--font-en);
+    fill: var(--magenta);
+    text-anchor: middle;
+    letter-spacing: .06em;
+  }
+  .step-desc {
+    font: 500 25px var(--font-ko);
+    fill: var(--ink);
+    text-anchor: middle;
+    letter-spacing: -.02em;
+  }
+  .chev { fill: none; stroke: var(--blush); stroke-width: 6; stroke-linecap: square; }
+  .stage .hint { color: var(--ink); }
+  .stage .slide-credit { color: var(--ink); }
+</style>
+</head>
+<body class="theme-classic">
+<div class="stage">
+  <div class="slide-head">
+    <div class="part"><i></i>Part 2 · 표현</div>
+    <h2>슬라이드의 세 단계</h2>
+    <p>읽는 슬라이드에서, 반응하는 슬라이드로</p>
+  </div>
+
+  <svg class="layer" viewBox="0 0 1920 1080">
+    <defs>
+      <filter id="goo" x="-50%" y="-50%" width="200%" height="200%">
+        <feGaussianBlur in="SourceGraphic" stdDeviation="13" result="blur"/>
+        <feColorMatrix in="blur" mode="matrix"
+          values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -10" result="goo"/>
+        <feComposite in="SourceGraphic" in2="goo" operator="atop"/>
+      </filter>
+    </defs>
+    <polyline class="chev" points="590,520 625,560 590,600"/>
+    <polyline class="chev" points="1135,520 1170,560 1135,600"/>
+    <g class="groups" id="groups"></g>
+  </svg>
+
+  <div class="slide-credit">Viva Magenta Live · 07</div>
+  <div class="hint"><i></i>원에 마우스를 올려 보세요 · 클릭하면 다시 분열해요</div>
+</div>
+
+<script src="../../vendor/gsap.min.js"></script>
+<script src="../../shared/stage.js"></script>
+<script src="../../shared/fx.js"></script>
+<script>
+(function () {
+  'use strict';
+  const NS = 'http://www.w3.org/2000/svg';
+  const CY = 560;
+  const GROUPS = [
+    { x: 360, shell: 0, cells: [0], labels: ['텍스트'], step: 'STEP 1', desc: '정적 — 읽는 슬라이드' },
+    { x: 870, shell: 185, cells: [-92, 92], labels: ['텍스트', '모션'], step: 'STEP 2', desc: '모션 — 움직이는 슬라이드' },
+    { x: 1470, shell: 265, cells: [-172, 0, 172], labels: ['텍스트', '모션', '반응'], step: 'STEP 3', desc: '인터랙션 — 반응하는 슬라이드' },
+  ];
+  const R = 68;
+  const root = document.getElementById('groups');
+
+  function el(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  const built = GROUPS.map((g, gi) => {
+    const grp = el('g', { class: 'grp', 'data-cursor': '' }, root);
+    // invisible hit area so hovering anywhere over the group counts
+    el('circle', { cx: g.x, cy: CY, r: Math.max(g.shell, R) + 20, fill: 'transparent' }, grp);
+    const shell = g.shell ? el('circle', { class: 'shell', cx: g.x, cy: CY, r: g.shell }, grp) : null;
+    const goo = el('g', { filter: 'url(#goo)' }, grp);
+    const cells = g.cells.map(() => el('circle', { class: 'cell', cx: g.x, cy: CY, r: R }, goo));
+    const labels = g.labels.map((txt) => {
+      const t = el('text', { class: 'cell-label', x: g.x, y: CY }, grp);
+      t.textContent = txt;
+      return t;
+    });
+    const step = el('text', { class: 'step', x: g.x, y: 892 }, grp);
+    step.textContent = g.step;
+    const desc = el('text', { class: 'step-desc', x: g.x, y: 940 }, grp);
+    desc.textContent = g.desc;
+    return { g, grp, shell, cells, labels, step, desc, gi };
+  });
+
+  /* cells start merged in the middle and divide like cells (gooey filter) */
+  function split(b, at, tl) {
+    b.cells.forEach((c, i) => {
+      tl.fromTo(c, { attr: { cy: CY, r: R * 0.6 } },
+        { attr: { cy: CY + b.g.cells[i], r: R }, duration: 1.5, ease: 'elastic.out(1, .45)' }, at + i * 0.05);
+    });
+    b.labels.forEach((t, i) => {
+      tl.fromTo(t, { attr: { y: CY }, opacity: 0 },
+        { attr: { y: CY + b.g.cells[i] }, opacity: 1, duration: 1.2, ease: 'expo.out' }, at + 0.35 + i * 0.05);
+    });
+    return tl;
+  }
+
+  function intro() {
+    const tl = gsap.timeline();
+    Fx.headIn(tl, 0);
+    built.forEach((b, i) => {
+      const at = 0.35 + i * 0.45;
+      if (b.shell) tl.fromTo(b.shell, { scale: 0, transformOrigin: '50% 50%' }, { scale: 1, duration: 1.1, ease: 'expo.out' }, at);
+      tl.fromTo(b.cells, { opacity: 0 }, { opacity: 1, duration: 0.3 }, at + 0.1);
+      split(b, at + 0.25, tl);
+      tl.fromTo([b.step, b.desc], { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.8, stagger: 0.08, ease: 'power2.out' }, at + 0.5);
+    });
+    tl.fromTo('.chev', { opacity: 0, x: -20 }, { opacity: 1, x: 0, duration: 0.8, stagger: 0.3, ease: 'expo.out' }, 0.9);
+    tl.fromTo('.hint', { opacity: 0 }, { opacity: 0.8, duration: 0.8 }, 2.4);
+    return tl;
+  }
+
+  /* click: everyone merges and divides again */
+  Stage.el.addEventListener('pointerdown', () => {
+    const tl = gsap.timeline();
+    built.forEach((b, i) => {
+      tl.to(b.cells, { attr: { cy: CY, r: R * 0.75 }, duration: 0.35, ease: 'power3.in' }, i * 0.08);
+      tl.to(b.labels, { attr: { y: CY }, opacity: 0, duration: 0.3, ease: 'power3.in' }, i * 0.08);
+      split(b, 0.4 + i * 0.12, tl);
+    });
+  });
+
+  /* idle breathing */
+  Stage.loop((dt, t) => {
+    built.forEach((b, i) => {
+      if (!b.shell) return;
+      const s = 1 + Math.sin(t * 1.4 + i) * 0.012;
+      b.shell.style.scale = s;
+    });
+  });
+
+  Stage.onEnter(() => {
+    const tl = intro();
+    if (Stage.still) tl.progress(1);
+  });
+})();
+</script>
+</body>
+</html>

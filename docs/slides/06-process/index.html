@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>06 · 동작 원리</title>
+<link rel="stylesheet" href="../../shared/theme.css">
+<style>
+  .stage { background: #fff; }
+  .tray {
+    position: absolute;
+    left: 160px;
+    top: 330px;
+    width: 1110px;
+    height: 600px;
+    background: #F4F0F1;
+    border-radius: 28px;
+  }
+  .card {
+    position: absolute;
+    top: 380px;
+    width: 300px;
+    height: 500px;
+    perspective: 1600px;
+    z-index: 5;
+  }
+  .card-inner {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+  }
+  .face {
+    position: absolute;
+    inset: 0;
+    border-radius: 40px;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    display: flex;
+    flex-direction: column;
+    padding: 44px 34px;
+  }
+  .front { background: var(--blush); justify-content: space-between; }
+  .front .n { font: 600 120px/1 var(--font-en); color: rgba(187, 38, 73, .32); letter-spacing: -.04em; }
+  .front .l { font: 700 28px/1 var(--font-ko); color: var(--magenta); }
+  .back {
+    background: #fff;
+    transform: rotateY(180deg);
+    border-top: 12px solid var(--magenta);
+    box-shadow: 0 30px 60px -25px rgba(110, 8, 40, .35);
+  }
+  .back .n { font: 600 26px/1 var(--font-en); color: var(--magenta); letter-spacing: .06em; }
+  .back h3 { margin: 40px 0 0; font: 800 40px/1.2 var(--font-ko); letter-spacing: -.035em; color: var(--ink); }
+  .back p { margin: 22px 0 0; font: 400 25px/1.55 var(--font-ko); color: var(--ink); opacity: .72; letter-spacing: -.015em; }
+
+  svg.links { position: absolute; inset: 0; width: 1920px; height: 1080px; z-index: 4; overflow: visible; pointer-events: none; }
+  .links line, .links path { stroke: var(--magenta); stroke-width: 5; fill: none; stroke-linecap: square; }
+  .links .head { fill: var(--magenta); stroke: none; }
+
+  .result {
+    position: absolute;
+    left: 1420px;
+    top: 330px;
+    width: 340px;
+    height: 600px;
+    border: 5px solid var(--magenta);
+    overflow: hidden;
+    z-index: 5;
+  }
+  .result svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .result .wave { fill: var(--magenta); }
+  .result .txt {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    text-align: center;
+    color: var(--magenta);
+    transition: color .6s;
+  }
+  .result.is-full .txt { color: #fff; }
+  .result .txt b { display: block; font: 800 50px/1.2 var(--font-ko); letter-spacing: -.04em; }
+  .result .txt span { display: block; margin-top: 16px; font: 500 20px/1 var(--font-en); letter-spacing: .14em; text-transform: uppercase; opacity: .8; }
+
+  .progress {
+    position: absolute;
+    left: 1420px;
+    top: 268px;
+    font: 700 22px/1 var(--font-mono);
+    color: var(--magenta);
+    letter-spacing: .1em;
+  }
+  .stage .hint, .stage .slide-credit { color: var(--ink); }
+</style>
+</head>
+<body class="theme-classic">
+<div class="stage" data-cursor>
+  <div class="slide-head">
+    <div class="part"><i></i>Part 1 · 원리</div>
+    <h2>Web Viewer는 이렇게 동작합니다</h2>
+    <p>클릭할 때마다 한 단계씩 열립니다</p>
+  </div>
+
+  <div class="tray" id="tray"></div>
+
+  <div class="card" style="left:200px"><div class="card-inner">
+    <div class="face front"><div class="n">01</div><div class="l">항목 1</div></div>
+    <div class="face back"><div class="n">STEP 01</div><h3>HTML<br>만들기</h3><p>1920×1080 화면을 코드나 AI로 만듭니다</p></div>
+  </div></div>
+  <div class="card" style="left:555px"><div class="card-inner">
+    <div class="face front"><div class="n">02</div><div class="l">항목 2</div></div>
+    <div class="face back"><div class="n">STEP 02</div><h3>https로<br>올리기</h3><p>GitHub Pages 같은 곳에 올려 주소를 받습니다</p></div>
+  </div></div>
+  <div class="card" style="left:910px"><div class="card-inner">
+    <div class="face front"><div class="n">03</div><div class="l">항목 3</div></div>
+    <div class="face back"><div class="n">STEP 03</div><h3>Web Viewer<br>연결하기</h3><p>슬라이드에 주소를 넣고 크기를 맞춥니다</p></div>
+  </div></div>
+
+  <svg class="links" viewBox="0 0 1920 1080">
+    <line class="lk" x1="508" y1="630" x2="547" y2="630"/>
+    <line class="lk" x1="863" y1="630" x2="902" y2="630"/>
+    <path class="lk" d="M1218 630 H1395"/>
+    <polygon class="head" id="arrowHead" points="1392,614 1414,630 1392,646"/>
+  </svg>
+
+  <div class="progress" id="progress">0 / 4</div>
+  <div class="result" id="result">
+    <svg viewBox="0 0 340 600" preserveAspectRatio="none"><path class="wave" id="wave" d=""/></svg>
+    <div class="txt"><b>살아 있는<br>슬라이드</b><span>Live slide</span></div>
+  </div>
+
+  <div class="slide-credit">Viva Magenta Live · 06</div>
+  <div class="hint"><i></i>화면을 클릭할 때마다 다음 단계가 열려요</div>
+</div>
+
+<script src="../../vendor/gsap.min.js"></script>
+<script src="../../shared/stage.js"></script>
+<script src="../../shared/fx.js"></script>
+<script>
+(function () {
+  'use strict';
+  const cards = [...document.querySelectorAll('.card-inner')];
+  const links = [...document.querySelectorAll('.lk')];
+  const head = document.getElementById('arrowHead');
+  const result = document.getElementById('result');
+  const wavePath = document.getElementById('wave');
+  const progress = document.getElementById('progress');
+
+  links.forEach((l) => {
+    const len = l.getTotalLength();
+    l.style.strokeDasharray = len;
+    l.style.strokeDashoffset = len;
+  });
+
+  /* ---------- liquid in the result box ---------- */
+  const liquid = { level: 0 }; // 0 empty .. 1 full
+  function wave(t) {
+    const Wd = 340, Hd = 600;
+    const y0 = Hd - liquid.level * (Hd + 40);
+    const amp = 14 * Math.min(1, liquid.level * 10) * (1 - Math.abs(liquid.level - 0.5) * 1.2);
+    let d = `M0 ${Hd} L0 ${y0}`;
+    for (let x = 0; x <= Wd; x += 10) {
+      const y = y0 + Math.sin(x * 0.03 + t * 3.2) * amp + Math.sin(x * 0.012 - t * 1.7) * amp * 0.6;
+      d += ` L${x} ${y.toFixed(1)}`;
+    }
+    d += ` L${Wd} ${Hd} Z`;
+    wavePath.setAttribute('d', d);
+  }
+  Stage.loop((dt, t) => wave(t));
+
+  /* ---------- steps ---------- */
+  let step = 0;
+  let busy = false;
+  function go(n) {
+    const tl = gsap.timeline({ onComplete: () => (busy = false) });
+    busy = true;
+    if (n >= 1 && n <= 3) {
+      const i = n - 1;
+      tl.to(cards[i], { rotateY: 180, duration: 1.0, ease: 'back.out(1.4)' }, 0)
+        .fromTo(cards[i].parentElement, { y: 0 }, { y: -18, duration: 0.25, yoyo: true, repeat: 1, ease: 'power2.out' }, 0)
+        .to(links[i], { strokeDashoffset: 0, duration: 0.6, ease: 'power2.inOut' }, 0.5);
+      if (n === 3) tl.fromTo(head, { opacity: 0, x: -14 }, { opacity: 1, x: 0, duration: 0.4 }, 0.95);
+    } else if (n === 4) {
+      tl.to(liquid, { level: 1, duration: 2.0, ease: 'power2.inOut' }, 0)
+        .add(() => result.classList.add('is-full'), 1.1)
+        .fromTo(result, { scale: 1 }, { scale: 1.04, duration: 0.3, yoyo: true, repeat: 1, ease: 'power2.out' }, 1.9);
+    } else {
+      // reset
+      tl.to(liquid, { level: 0, duration: 0.8, ease: 'power2.in' }, 0)
+        .add(() => result.classList.remove('is-full'), 0.3)
+        .to(head, { opacity: 0, duration: 0.3 }, 0)
+        .to(links, { strokeDashoffset: (i, el) => el.getTotalLength(), duration: 0.5, ease: 'power2.in' }, 0)
+        .to(cards, { rotateY: 0, duration: 0.8, stagger: -0.08, ease: 'power3.inOut' }, 0.2);
+    }
+    progress.textContent = `${n} / 4`;
+    return tl;
+  }
+  Stage.el.addEventListener('pointerdown', () => {
+    if (busy) return;
+    step = (step + 1) % 5;
+    go(step);
+  });
+
+  Stage.onEnter(() => {
+    step = 0;
+    gsap.set(cards, { rotateY: 0 });
+    gsap.set(head, { opacity: 0 });
+    liquid.level = 0;
+    result.classList.remove('is-full');
+    progress.textContent = '0 / 4';
+    const tl = gsap.timeline();
+    Fx.headIn(tl, 0);
+    tl.from('#tray', { scaleY: 0.6, opacity: 0, transformOrigin: '50% 50%', duration: 1, ease: 'expo.out' }, 0.2)
+      .from('.card', { y: 80, opacity: 0, duration: 1, stagger: 0.1, ease: 'expo.out' }, 0.35)
+      .from('#result', { x: 60, opacity: 0, duration: 1, ease: 'expo.out' }, 0.6)
+      .from('#progress', { opacity: 0, duration: 0.6 }, 1)
+      .fromTo('.hint', { opacity: 0 }, { opacity: 0.8, duration: 0.8 }, 1.6);
+    if (Stage.still) {
+      // capture the finished state: everything open, box full
+      tl.progress(1);
+      gsap.set(cards, { rotateY: 180 });
+      links.forEach((l) => (l.style.strokeDashoffset = 0));
+      gsap.set(head, { opacity: 1 });
+      liquid.level = 1;
+      result.classList.add('is-full');
+      progress.textContent = '4 / 4';
+      wave(0);
+    }
+  });
+})();
+</script>
+</body>
+</html>

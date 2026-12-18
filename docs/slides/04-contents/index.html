@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 · 목차</title>
+<link rel="stylesheet" href="../../shared/theme.css">
+<style>
+  .stage { background: linear-gradient(100deg, #FFFFFF 0%, #FFFFFF 55%, #F7EEF1 100%); }
+  #dish { z-index: 1; }
+
+  .toc-head {
+    position: absolute;
+    left: 120px;
+    top: 140px;
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    z-index: 10;
+  }
+  .toc-head .sq { width: 76px; height: 76px; background: var(--magenta); }
+  .toc-head h2 { margin: 0; font: 800 54px/1 var(--font-ko); letter-spacing: -.03em; color: var(--ink); }
+  .toc-head small {
+    display: block;
+    margin-top: 10px;
+    font: 500 19px/1 var(--font-en);
+    letter-spacing: .04em;
+    color: var(--ink);
+    opacity: .55;
+  }
+
+  .list {
+    position: absolute;
+    left: 220px;
+    top: 330px;
+    width: 1000px;
+    z-index: 10;
+  }
+  .row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 120px 260px 1fr;
+    align-items: center;
+    height: 122px;
+    padding: 0 36px;
+    color: var(--ink);
+    text-decoration: none;
+    border-bottom: 2px solid #F1E2E6;
+    overflow: hidden;
+  }
+  .row .sweep {
+    position: absolute;
+    inset: 0;
+    background: var(--magenta);
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+    transition: transform .55s var(--ease-out);
+    z-index: 0;
+  }
+  .row > :not(.sweep) { position: relative; z-index: 1; transition: color .35s, transform .55s var(--ease-out); }
+  .row .num {
+    font: 600 60px/1 var(--font-en);
+    color: var(--magenta);
+    display: inline-block;
+  }
+  .row .t { font: 800 42px/1 var(--font-ko); letter-spacing: -.03em; }
+  .row .d { font: 400 25px/1.3 var(--font-ko); opacity: .7; letter-spacing: -.01em; }
+  .row:hover .sweep { transform: scaleX(1); }
+  .row:hover > :not(.sweep) { color: #fff; }
+  .row:hover .num { transform: rotateX(360deg); }
+  .row:hover .t { transform: translateX(14px); }
+  .row:hover .d { opacity: .9; transform: translateX(22px); }
+
+  .stage .hint, .stage .slide-credit { color: var(--ink); }
+</style>
+</head>
+<body class="theme-classic">
+<div class="stage">
+  <canvas class="layer" id="dish"></canvas>
+
+  <div class="toc-head">
+    <div class="sq" id="sq"></div>
+    <div><h2>목차</h2><small>a table of contents</small></div>
+  </div>
+
+  <div class="list" id="list">
+    <a class="row" data-cursor><span class="sweep"></span><span class="num">1</span><span class="t">원리</span><span class="d">슬라이드 안의 작은 브라우저</span></a>
+    <a class="row" data-cursor><span class="sweep"></span><span class="num">2</span><span class="t">표현</span><span class="d">정적인 화면에서 반응하는 화면으로</span></a>
+    <a class="row" data-cursor><span class="sweep"></span><span class="num">3</span><span class="t">실전</span><span class="d">준비부터 리허설까지 다섯 단계</span></a>
+    <a class="row" data-cursor><span class="sweep"></span><span class="num">4</span><span class="t">조합</span><span class="d">디자인 × 코드 × 발표</span></a>
+  </div>
+
+  <div class="slide-credit">Viva Magenta Live · 04</div>
+  <div class="hint"><i></i>항목에 마우스를 올려 보세요</div>
+</div>
+
+<script src="../../vendor/gsap.min.js"></script>
+<script src="../../shared/stage.js"></script>
+<script src="../../shared/fx.js"></script>
+<script src="../../shared/raspberry.js"></script>
+<script>
+(function () {
+  'use strict';
+  const W = Stage.W, H = Stage.H;
+  const canvas = document.getElementById('dish');
+  let ctx;
+  Stage.onResize(() => (ctx = Stage.fitCanvas(canvas)));
+
+  /* ---------- a white dish heaped with raspberries ---------- */
+  const DX = 1530, DY = 760;
+  const sprites = [];
+  for (let i = 0; i < 8; i++) sprites.push(Raspberry.sprite(220, 300 + i * 13));
+  const layout = [
+    [-230, 0], [-140, 12], [-45, 18], [50, 18], [145, 12], [235, 0],
+    [-185, -62], [-92, -58], [0, -64], [92, -58], [185, -62],
+    [-138, -122], [-46, -128], [46, -128], [138, -122],
+    [-90, -186], [0, -192], [90, -186],
+    [-44, -248], [44, -250],
+  ];
+  const berries = layout.map(([x, y], i) => ({
+    x, y,
+    size: 118 + ((i * 37) % 20),
+    rot: (i * 1.7) % (Math.PI * 2),
+    phase: i * 0.7,
+    depth: 0.4 + (-y / 250) * 0.6,
+    drop: 0,
+    sprite: sprites[i % sprites.length],
+  }));
+  const hop = { y: 0 };
+
+  function drawDish(t) {
+    const k = Stage.scale * Stage.dpr;
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    const P = Stage.pointer;
+    const pxo = P.inside ? (P.x - 960) / 960 : Math.sin(t * 0.4) * 0.4;
+    const pyo = P.inside ? (P.y - 540) / 540 : 0;
+
+    // shadow + dish
+    const sh = ctx.createRadialGradient(DX, DY + 70, 20, DX, DY + 70, 360);
+    sh.addColorStop(0, 'rgba(120, 30, 50, .22)');
+    sh.addColorStop(1, 'rgba(120, 30, 50, 0)');
+    ctx.fillStyle = sh;
+    ctx.beginPath();
+    ctx.ellipse(DX + pxo * 6, DY + 70, 360, 90, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const dg = ctx.createLinearGradient(DX - 320, DY - 40, DX + 320, DY + 80);
+    dg.addColorStop(0, '#FFFFFF');
+    dg.addColorStop(0.6, '#F4ECEE');
+    dg.addColorStop(1, '#E2D3D8');
+    ctx.fillStyle = dg;
+    ctx.beginPath();
+    ctx.ellipse(DX + pxo * 8, DY + 40, 330, 82, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(160, 120, 130, .18)';
+    ctx.beginPath();
+    ctx.ellipse(DX + pxo * 8, DY + 30, 270, 54, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // berries, back rows first
+    for (let i = berries.length - 1; i >= 0; i--) {
+      const b = berries[i];
+      const bob = Math.sin(t * 1.6 + b.phase) * 3;
+      const x = DX + b.x + pxo * 26 * b.depth;
+      const y = DY + b.y + bob + pyo * 10 * b.depth - b.drop + hop.y * b.depth;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(b.rot + Math.sin(t * 0.8 + b.phase) * 0.05);
+      ctx.drawImage(b.sprite, -b.size / 2, -b.size / 2, b.size, b.size);
+      ctx.restore();
+    }
+  }
+
+  Stage.loop((dt, t) => drawDish(t));
+
+  // hovering a row makes the heap hop
+  document.querySelectorAll('.row').forEach((row) => {
+    row.addEventListener('pointerenter', () => {
+      gsap.fromTo(hop, { y: 0 }, { y: -26, duration: 0.18, ease: 'power2.out', yoyo: true, repeat: 1 });
+    });
+  });
+
+  Stage.onEnter(() => {
+    const tl = gsap.timeline();
+    tl.from('#sq', { scale: 0, rotate: -90, duration: 0.9, ease: 'back.out(1.8)' }, 0)
+      .from('.toc-head h2, .toc-head small', { opacity: 0, x: -20, duration: 0.7, stagger: 0.08, ease: 'expo.out' }, 0.2)
+      .from('.row', { opacity: 0, x: -60, duration: 0.9, stagger: 0.1, ease: 'expo.out' }, 0.35)
+      .from('.row .num', { rotateX: -180, duration: 0.9, stagger: 0.1, ease: 'back.out(1.6)' }, 0.45);
+    berries.forEach((b, i) => {
+      tl.fromTo(b, { drop: 900 }, { drop: 0, duration: 1.0, ease: 'bounce.out' }, 0.3 + (berries.length - i) * 0.04);
+    });
+    tl.fromTo('.hint', { opacity: 0 }, { opacity: 0.8, duration: 0.8 }, 1.8);
+    if (Stage.still) {
+      tl.progress(1);
+      drawDish(0);
+    }
+  });
+})();
+</script>
+</body>
+</html>

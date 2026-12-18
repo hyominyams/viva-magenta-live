@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>08 · 방식 비교</title>
+<link rel="stylesheet" href="../../shared/theme.css">
+<style>
+  .stage { background: #fff; }
+  .board { position: absolute; inset: 0; z-index: 5; }
+  .cell {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    overflow: visible;
+    font-family: var(--font-ko);
+    letter-spacing: -.02em;
+  }
+  .hcell { justify-content: center; font: 700 26px/1 var(--font-ko); color: #fff; background: var(--magenta); }
+  .hcell.first { justify-content: flex-start; padding-left: 40px; }
+  .rcell { padding-left: 40px; font: 700 28px/1.2 var(--font-ko); color: var(--ink); background: var(--blush); }
+  .rcell.hero { color: var(--magenta); }
+  .vcell { justify-content: center; background: #fff; }
+  .vcell .v {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    text-align: center;
+    font: 700 40px/1 var(--font-en);
+    color: var(--ink);
+    transition: top .8s var(--ease-out), transform .8s var(--ease-out), font-size .8s var(--ease-out);
+  }
+  .board.is-chart .vcell .v { top: -48px; transform: none; font-size: 32px; }
+  .board.is-chart .rcell { justify-content: center; padding-left: 0; text-align: center; }
+  .gline { position: absolute; height: 2px; background: #EFE3E7; }
+  .axis { position: absolute; height: 3px; background: var(--ink); opacity: 0; }
+  .note {
+    position: absolute;
+    left: 200px;
+    top: 966px;
+    font: 400 20px/1 var(--font-ko);
+    color: var(--ink);
+    opacity: .5;
+  }
+  .toggle {
+    position: absolute;
+    right: 200px;
+    top: 250px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 26px;
+    border: 3px solid var(--magenta);
+    font: 700 22px/1 var(--font-ko);
+    color: var(--magenta);
+    z-index: 10;
+  }
+  .toggle i { width: 14px; height: 14px; border: 3px solid currentColor; display: block; transition: transform .6s var(--ease-out); }
+  .board.is-chart ~ .toggle i { transform: rotate(45deg); }
+  .stage .hint, .stage .slide-credit { color: var(--ink); }
+</style>
+</head>
+<body class="theme-classic">
+<div class="stage" data-cursor>
+  <div class="slide-head">
+    <div class="part"><i></i>Part 2 · 비교</div>
+    <h2>어떤 방식이 가장 살아 있을까</h2>
+    <p>같은 데이터를 표로도, 차트로도 — 클릭 한 번으로 바꿉니다</p>
+  </div>
+
+  <div class="board" id="board"></div>
+  <div class="toggle" id="toggle"><i></i><span id="toggleText">차트로 보기</span></div>
+  <div class="note">체감 점수 · 5점 만점 · 높을수록 좋음</div>
+
+  <div class="slide-credit">Viva Magenta Live · 08</div>
+  <div class="hint"><i></i>화면을 클릭하면 표가 차트로 바뀌어요</div>
+</div>
+
+<script src="../../vendor/gsap.min.js"></script>
+<script src="../../shared/stage.js"></script>
+<script src="../../shared/fx.js"></script>
+<script>
+(function () {
+  'use strict';
+  const METRICS = ['인터랙션', '표현력', '오프라인 안정성'];
+  const COLORS = ['#BB2649', '#E5243B', '#F29AB0'];
+  const ROWS = [
+    ['일반 PPT 애니메이션', 1, 2, 5],
+    ['영상 삽입', 1, 4, 5],
+    ['GIF · 이미지', 0, 2, 5],
+    ['Web Viewer (HTML)', 5, 5, 2],
+  ];
+  const board = document.getElementById('board');
+
+  function make(cls, html) {
+    const d = document.createElement('div');
+    d.className = 'cell ' + cls;
+    d.innerHTML = html;
+    board.appendChild(d);
+    return d;
+  }
+  const hFirst = make('hcell first', '방식');
+  const hcells = METRICS.map((m) => make('hcell', m));
+  const rcells = ROWS.map((r, i) => make('rcell' + (i === 3 ? ' hero' : ''), r[0]));
+  const vcells = ROWS.map((r) => r.slice(1).map((v) => make('vcell', `<span class="v">${v}</span>`)));
+  const glines = ROWS.map(() => {
+    const g = document.createElement('div');
+    g.className = 'gline';
+    board.appendChild(g);
+    return g;
+  });
+  const axis = document.createElement('div');
+  axis.className = 'axis';
+  board.appendChild(axis);
+
+  /* ---------- the two layouts ---------- */
+  const TX = 200, TW = 1520, LABW = 500, COLW = (TW - LABW) / 3, HY = 330, HH = 76, RH = 116;
+  function tableLayout() {
+    return {
+      hFirst: { left: TX, top: HY, width: LABW, height: HH, opacity: 1 },
+      h: hcells.map((_, j) => ({ left: TX + LABW + j * COLW, top: HY, width: COLW, height: HH, backgroundColor: '#BB2649', color: '#fff', fontSize: 26 })),
+      r: rcells.map((_, i) => ({ left: TX, top: HY + HH + i * RH, width: LABW, height: RH - 2, backgroundColor: '#F6D3DB', fontSize: 28 })),
+      v: vcells.map((row, i) => row.map((_, j) => ({
+        left: TX + LABW + j * COLW, top: HY + HH + i * RH, width: COLW, height: RH - 2, backgroundColor: '#FFFFFF',
+      }))),
+      g: glines.map((_, i) => ({ left: TX, top: HY + HH + (i + 1) * RH - 2, width: TW, opacity: 1 })),
+      axis: { opacity: 0 },
+    };
+  }
+  const PX = 260, PW = 1400, BASE = 860, UNIT = 72, BW = 74, GAP = 16;
+  function chartLayout() {
+    const gw = PW / ROWS.length;
+    return {
+      hFirst: { left: TX, top: HY, width: 0, height: HH, opacity: 0 },
+      h: hcells.map((_, j) => ({ left: 260 + j * 290, top: 360, width: 270, height: 50, backgroundColor: COLORS[j], color: '#fff', fontSize: 21 })),
+      r: rcells.map((_, i) => ({ left: PX + i * gw, top: BASE + 16, width: gw, height: 64, backgroundColor: 'rgba(246,211,219,0)', fontSize: 25 })),
+      v: vcells.map((row, i) => row.map((_, j) => {
+        const v = ROWS[i][j + 1];
+        const h = Math.max(6, v * UNIT);
+        const gx = PX + i * gw + (gw - (BW * 3 + GAP * 2)) / 2;
+        return { left: gx + j * (BW + GAP), top: BASE - h, width: BW, height: h, backgroundColor: COLORS[j] };
+      })),
+      g: glines.map((_, i) => ({ left: PX, top: BASE - (i + 2) * UNIT, width: PW, opacity: 0.8 })),
+      axis: { left: PX, top: BASE, width: PW, opacity: 1 },
+    };
+  }
+
+  function apply(L, animate) {
+    const D = animate ? 0.95 : 0;
+    const E = 'expo.inOut';
+    const set = (el, props, delay) => (animate ? gsap.to(el, { ...props, duration: D, ease: E, delay }) : gsap.set(el, props));
+    set(hFirst, L.hFirst, 0);
+    hcells.forEach((el, j) => set(el, L.h[j], j * 0.05));
+    rcells.forEach((el, i) => set(el, L.r[i], 0.1 + i * 0.06));
+    vcells.forEach((row, i) => row.forEach((el, j) => set(el, L.v[i][j], 0.12 + i * 0.07 + j * 0.03)));
+    glines.forEach((el, i) => set(el, L.g[i], 0.05 * i));
+    set(axis, L.axis, 0.2);
+  }
+
+  let chart = false;
+  const toggleText = document.getElementById('toggleText');
+  Stage.el.addEventListener('pointerdown', () => {
+    chart = !chart;
+    board.classList.toggle('is-chart', chart);
+    toggleText.textContent = chart ? '표로 보기' : '차트로 보기';
+    apply(chart ? chartLayout() : tableLayout(), true);
+  });
+
+  Stage.onEnter(() => {
+    chart = false;
+    board.classList.remove('is-chart');
+    toggleText.textContent = '차트로 보기';
+    apply(tableLayout(), false);
+    const tl = gsap.timeline();
+    Fx.headIn(tl, 0);
+    tl.from([hFirst, ...hcells], { opacity: 0, y: -20, duration: 0.7, stagger: 0.06, ease: 'expo.out' }, 0.3)
+      .from(rcells, { opacity: 0, x: -40, duration: 0.8, stagger: 0.08, ease: 'expo.out' }, 0.45)
+      .from(vcells.flat(), { opacity: 0, scale: 0.6, duration: 0.6, stagger: 0.03, ease: 'back.out(2)' }, 0.6)
+      .from('.toggle', { opacity: 0, x: 30, duration: 0.8, ease: 'expo.out' }, 0.8)
+      .fromTo('.hint', { opacity: 0 }, { opacity: 0.8, duration: 0.8 }, 1.6);
+    if (Stage.still) tl.progress(1);
+  });
+})();
+</script>
+</body>
+</html>

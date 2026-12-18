@@ -9,8 +9,17 @@ PowerPoint의 **Web Viewer** 추가 기능으로 슬라이드 안에 띄우는 �
 |---|---|
 | `slides/00-check/` | Web Viewer 진단: 다시 불러오는지, 클리커 키, 초당 프레임 |
 | `slides/01-cover/` | 표지: 물리엔진 라즈베리, 마우스로 밀기, 클릭하면 쏟아짐 |
+| `slides/02-raspberry/` | Noir 오프닝: 해독되는 제목, 마우스·클릭에 반응하는 바코드 이퀄라이저 |
 | `slides/03-ascii/` | 실시간 아스키 3D 라즈베리: 드래그 회전, 클릭 폭발 |
+| `slides/04-contents/` | 목차: 호버 스윕, 번호 뒤집기, 튀어 오르는 라즈베리 접시 |
+| `slides/05-part1/` | Part 1 간지: 패널 와이프, 마우스를 따라 물결치는 정물 |
+| `slides/06-process/` | 동작 원리: 클릭마다 카드가 뒤집히고 결과 상자에 액체가 차오름 |
+| `slides/07-growth/` | 세 단계: 세포처럼 분열하는 원(gooey 필터) |
+| `slides/08-compare/` | 방식 비교: 클릭하면 표가 막대 차트로 변신 |
+| `slides/09-timeline/` | 다섯 단계: 곡선을 따라 이동하는 빛나는 점, 원 클릭으로 이동 |
+| `slides/10-venn/` | 벤다이어그램: 원을 끌어 겹치기, 놓으면 탄성 |
 | `slides/11-impact/` | Noir 임팩트: 키네틱 타이포, 클릭하면 문장 전환 |
+| `slides/12-finale/` | 마무리: Classic ⇄ Noir 분할 슬라이더, 클릭하면 라즈베리 피날레 |
 
 ## PowerPoint에 넣기
 

@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>09 · 다섯 단계</title>
+<link rel="stylesheet" href="../../shared/theme.css">
+<style>
+  .stage { background: #fff; }
+  svg.layer { width: 1920px; height: 1080px; overflow: visible; z-index: 5; }
+  .rail { fill: none; stroke: #E4D6DA; stroke-width: 3; stroke-dasharray: 2 12; stroke-linecap: round; }
+  .trail { fill: none; stroke: var(--magenta); stroke-width: 5; stroke-linecap: round; }
+  .node { cursor: none; }
+  .node circle.body { transition: filter .4s; }
+  .node text { text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+  .node .lv { font: 700 30px var(--font-ko); letter-spacing: -.02em; }
+  .node .nm { font: 500 23px var(--font-ko); letter-spacing: -.02em; }
+  .ring { fill: none; stroke: var(--magenta); stroke-width: 4; opacity: 0; }
+  #dot { fill: var(--raspberry); filter: drop-shadow(0 0 10px rgba(229, 36, 59, .9)); }
+
+  .caption {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 842px;
+    text-align: center;
+    z-index: 6;
+    --scramble-color: var(--raspberry);
+  }
+  .caption .k { font: 700 22px/1 var(--font-mono); color: var(--magenta); letter-spacing: .18em; }
+  .caption .t { margin-top: 16px; font: 800 44px/1.2 var(--font-ko); color: var(--ink); letter-spacing: -.035em; }
+  .stage .hint, .stage .slide-credit { color: var(--ink); }
+</style>
+</head>
+<body class="theme-classic">
+<div class="stage">
+  <div class="slide-head">
+    <div class="part"><i></i>Part 3 · 실전</div>
+    <h2>발표까지 다섯 단계</h2>
+    <p>빛나는 점을 따라 단계가 하나씩 켜집니다</p>
+  </div>
+
+  <svg class="layer" viewBox="0 0 1920 1080" id="svg">
+    <g id="rails"></g>
+    <g id="trails"></g>
+    <g id="nodes"></g>
+    <circle id="dot" r="13" cx="-50" cy="-50"/>
+  </svg>
+
+  <div class="caption"><div class="k" id="capK">STEP 01</div><div class="t" id="capT"></div></div>
+
+  <div class="slide-credit">Viva Magenta Live · 09</div>
+  <div class="hint"><i></i>원을 클릭하면 그 단계로 바로 가요</div>
+</div>
+
+<script src="../../vendor/gsap.min.js"></script>
+<script src="../../shared/stage.js"></script>
+<script src="../../shared/fx.js"></script>
+<script>
+(function () {
+  'use strict';
+  const NS = 'http://www.w3.org/2000/svg';
+  const CY = 590, R = 100;
+  const XS = [320, 640, 960, 1280, 1600];
+  const FILL = ['#E6DDD5', '#F6D3DB', '#F29AB0', '#E5243B', '#BB2649'];
+  const INK = ['#2A2226', '#BB2649', '#FFFFFF', '#FFFFFF', '#FFFFFF'];
+  const STEPS = [
+    ['기획', '무엇이 움직여야 할지 먼저 정합니다'],
+    ['제작', 'HTML로 한 장씩, 1920×1080 기준으로 만듭니다'],
+    ['배포', 'https 주소로 올립니다'],
+    ['연결', 'Web Viewer에 주소를 넣습니다'],
+    ['리허설', '발표장 PC와 네트워크에서 미리 돌려 봅니다'],
+  ];
+  const svg = (tag, attrs, parent) => {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    parent.appendChild(e);
+    return e;
+  };
+
+  /* ---------- arcs between nodes, alternating above / below ---------- */
+  const rails = document.getElementById('rails');
+  const trailsG = document.getElementById('trails');
+  const segs = [];
+  for (let i = 0; i < 4; i++) {
+    const up = i % 2 === 0;
+    const a = up ? -1 : 1;
+    const x1 = XS[i] + R * 0.5, y1 = CY + a * R * 0.866;
+    const x2 = XS[i + 1] - R * 0.5, y2 = y1;
+    const d = `M${x1} ${y1} C ${x1 + 40} ${CY + a * 300}, ${x2 - 40} ${CY + a * 300}, ${x2} ${y2}`;
+    svg('path', { class: 'rail', d }, rails);
+    const trail = svg('path', { class: 'trail', d }, trailsG);
+    const len = trail.getTotalLength();
+    trail.style.strokeDasharray = len;
+    trail.style.strokeDashoffset = len;
+    segs.push({ trail, len, p: { v: 0 } });
+  }
+
+  /* ---------- nodes ---------- */
+  const nodesG = document.getElementById('nodes');
+  const nodes = XS.map((x, i) => {
+    const g = svg('g', { class: 'node', 'data-cursor': '' }, nodesG);
+    const ring = svg('circle', { class: 'ring', cx: x, cy: CY, r: R }, g);
+    const body = svg('circle', { class: 'body', cx: x, cy: CY, r: R, fill: FILL[i] }, g);
+    const lv = svg('text', { class: 'lv', x, y: CY - 16, fill: INK[i] }, g);
+    lv.textContent = `${i + 1}단계`;
+    const nm = svg('text', { class: 'nm', x, y: CY + 24, fill: INK[i], opacity: 0.85 }, g);
+    nm.textContent = STEPS[i][0];
+    g.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      jump(i);
+    });
+    return { g, ring, body, lit: false, s: 0.86 };
+  });
+
+  /* ---------- the travelling dot ---------- */
+  const dot = document.getElementById('dot');
+  const tl = gsap.timeline({ repeat: -1, repeatDelay: 1.6, paused: true });
+  tl.addLabel('c0', 0.6);
+  segs.forEach((s, i) => {
+    const at = 0.6 + i * 1.9;
+    tl.to(s.p, { v: 1, duration: 1.2, ease: 'power1.inOut' }, at)
+      .to(s.trail, { strokeDashoffset: 0, duration: 1.2, ease: 'power1.inOut' }, at)
+      .addLabel('c' + (i + 1), at + 1.2);
+  });
+  tl.to({}, { duration: 1.2 });
+
+  /* ---------- caption ---------- */
+  const capK = document.getElementById('capK');
+  const capT = document.getElementById('capT');
+  let current = -1;
+  function caption(i) {
+    capK.textContent = `STEP ${String(i + 1).padStart(2, '0')} · ${STEPS[i][0]}`;
+    capT.textContent = STEPS[i][1];
+    Fx.scramble(Fx.splitChars(capT), { duration: 0.7, spread: 0.6 });
+  }
+
+  /* jump straight to a node, hold there, then carry on */
+  let resume;
+  function jump(i) {
+    tl.pause();
+    tl.seek('c' + i, false);
+    if (resume) resume.kill();
+    resume = gsap.delayedCall(6, () => tl.play());
+  }
+
+  /* ---------- every frame: place the dot, light the nodes ---------- */
+  Stage.loop(() => {
+    let lit = 0;
+    let pos = null;
+    for (let i = 0; i < segs.length; i++) {
+      const v = segs[i].p.v;
+      if (v > 0 && v < 1) pos = segs[i].trail.getPointAtLength(segs[i].len * v);
+      if (v >= 1) lit = i + 1;
+    }
+    if (!pos) pos = { x: XS[lit] + (lit % 2 === 0 ? R * 0.5 : -R * 0.5), y: CY + (lit % 2 === 0 ? -1 : 1) * R * 0.866 };
+    dot.setAttribute('cx', pos.x);
+    dot.setAttribute('cy', pos.y);
+    nodes.forEach((n, i) => {
+      const on = i <= lit;
+      if (on && !n.lit && !Stage.still) {
+        gsap.fromTo(n.ring, { attr: { r: R }, opacity: 0.9 }, { attr: { r: R + 46 }, opacity: 0, duration: 0.9, ease: 'expo.out' });
+      }
+      n.lit = on;
+      const target = i === lit ? 1.1 : on ? 1 : 0.86;
+      n.s += (target - n.s) * 0.12;
+      n.g.style.transformOrigin = `${XS[i]}px ${CY}px`;
+      n.g.style.transform = `scale(${n.s.toFixed(4)})`;
+      n.g.style.opacity = on ? 1 : 0.45;
+    });
+    if (lit !== current) {
+      current = lit;
+      caption(lit);
+    }
+  });
+
+  Stage.onEnter(() => {
+    tl.pause(0);
+    current = -1;
+    const intro = gsap.timeline({ onComplete: () => !Stage.still && tl.play(0) });
+    Fx.headIn(intro, 0);
+    intro.from('.rail', { opacity: 0, duration: 0.8, stagger: 0.1 }, 0.3)
+      .from(nodes.map((n) => n.body), { attr: { r: 0 }, duration: 0.9, stagger: 0.08, ease: 'back.out(1.7)' }, 0.3)
+      .from('.node text', { opacity: 0, duration: 0.5, stagger: 0.03 }, 0.7)
+      .from('.caption', { opacity: 0, y: 20, duration: 0.8, ease: 'expo.out' }, 1)
+      .fromTo('.hint', { opacity: 0 }, { opacity: 0.8, duration: 0.8 }, 1.4);
+    if (Stage.still) {
+      intro.progress(1);
+      tl.seek('c4', false);
+    }
+  });
+})();
+</script>
+</body>
+</html>

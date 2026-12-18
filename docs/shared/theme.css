@@ -76,6 +76,7 @@ body.theme-noir    { --bg: var(--noir);  --fg: var(--white); --letterbox: var(--
   background: var(--bg);
   color: var(--fg);
   font-family: var(--font-ko);
+  word-break: keep-all; /* never split a Korean word across lines */
   visibility: hidden; /* stage.js reveals it once fonts are ready */
 }
 .stage.is-ready { visibility: visible; }
@@ -158,6 +159,40 @@ html.custom-cursor, html.custom-cursor * { cursor: none !important; }
   0%, 30% { transform: rotate(0); }
   60%, 100% { transform: rotate(90deg); }
 }
+
+/* content-slide header, after the template's small square + "Part" label */
+.slide-head {
+  position: absolute;
+  left: 120px;
+  top: 92px;
+  z-index: 20;
+}
+.slide-head .part {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: 600 18px/1 var(--font-en);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--magenta);
+}
+.slide-head .part i { width: 14px; height: 14px; background: var(--magenta); display: block; }
+.slide-head h2 {
+  margin: 18px 0 0;
+  font: 800 56px/1.15 var(--font-ko);
+  letter-spacing: -.035em;
+  color: var(--ink);
+}
+.slide-head p {
+  margin: 14px 0 0;
+  font: 400 23px/1.5 var(--font-ko);
+  color: var(--ink);
+  opacity: .62;
+  letter-spacing: -.01em;
+}
+.theme-noir .slide-head .part { color: var(--neon); }
+.theme-noir .slide-head .part i { background: var(--neon); }
+.theme-noir .slide-head h2, .theme-noir .slide-head p { color: #fff; }
 
 /* line-mask reveal helper: <span class="mask"><span>text</span></span> */
 .mask { display: block; overflow: hidden; padding-bottom: .06em; }

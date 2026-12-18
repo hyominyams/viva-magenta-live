@@ -168,5 +168,15 @@
     };
   }
 
-  window.Fx = { splitChars, scramble, randomLike, grain, countUp, clamp, lerp, mix, rng };
+  /** standard entrance for .slide-head (GSAP timeline position `at`) */
+  function headIn(tl, at = 0) {
+    const head = document.querySelector('.slide-head');
+    if (!head) return tl;
+    return tl
+      .from(head.querySelector('.part'), { opacity: 0, x: -24, duration: 0.7, ease: 'expo.out' }, at)
+      .from(head.querySelector('h2'), { opacity: 0, y: 30, duration: 0.9, ease: 'expo.out' }, at + 0.08)
+      .from(head.querySelectorAll('p'), { opacity: 0, y: 16, duration: 0.8, ease: 'power2.out' }, at + 0.2);
+  }
+
+  window.Fx = { splitChars, scramble, randomLike, grain, countUp, clamp, lerp, mix, rng, headIn };
 })();

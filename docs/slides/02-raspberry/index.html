@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>02 · Raspberry</title>
+<link rel="stylesheet" href="../../shared/theme.css">
+<style>
+  .stage {
+    background:
+      radial-gradient(ellipse 70% 55% at 30% 40%, rgba(229, 36, 59, .22), rgba(12, 7, 8, 0) 70%),
+      var(--noir);
+  }
+  #bars { z-index: 1; }
+  .kicker {
+    position: absolute;
+    left: 120px;
+    top: 214px;
+    margin: 0;
+    font: 700 22px/1 var(--font-mono);
+    letter-spacing: .22em;
+    color: var(--neon);
+    z-index: 10;
+    --scramble-color: #fff;
+  }
+  .big {
+    position: absolute;
+    left: 108px;
+    top: 250px;
+    margin: 0;
+    font: 700 250px/1 var(--font-en);
+    letter-spacing: -.045em;
+    color: #fff;
+    z-index: 10;
+    --scramble-color: var(--neon);
+  }
+  .big .ch { will-change: transform; }
+  .bar {
+    position: absolute;
+    left: 120px;
+    top: 548px;
+    width: 1130px;
+    height: 16px;
+    background: #fff;
+    transform-origin: 0 50%;
+    z-index: 10;
+  }
+  .lede {
+    position: absolute;
+    left: 120px;
+    top: 612px;
+    margin: 0;
+    font: 700 46px/1.35 var(--font-ko);
+    letter-spacing: -.03em;
+    color: #fff;
+    z-index: 10;
+  }
+  .lede em { font-style: normal; color: var(--neon); }
+  .stage .hint, .stage .slide-credit { color: #fff; }
+</style>
+</head>
+<body class="theme-noir">
+<div class="stage">
+  <canvas class="layer" id="bars"></canvas>
+  <div class="slide-label"><i></i>02 — Opening</div>
+  <p class="kicker" id="kicker">CHAPTER 00 — WHY LIVE SLIDES</p>
+  <h1 class="big" id="big">Raspberry</h1>
+  <div class="bar" id="bar"></div>
+  <p class="lede" id="lede">슬라이드가 반응하면,<br><em>청중도 반응합니다.</em></p>
+  <div class="slide-credit">Viva Magenta Live</div>
+  <div class="hint"><i></i>마우스를 좌우로 움직여 보세요 · 클릭하면 파동이 퍼져요</div>
+</div>
+
+<script src="../../vendor/gsap.min.js"></script>
+<script src="../../shared/stage.js"></script>
+<script src="../../shared/fx.js"></script>
+<script>
+(function () {
+  'use strict';
+  const W = Stage.W, H = Stage.H;
+  const BASE = 1000;           // bars stand on this line
+  const X0 = 1290, X1 = 1800;  // barcode block, like the template
+
+  const canvas = document.getElementById('bars');
+  let ctx;
+  Stage.onResize(() => (ctx = Stage.fitCanvas(canvas)));
+
+  /* ---------- a barcode made of bars of random width ---------- */
+  const rnd = Fx.rng(42);
+  const bars = [];
+  for (let x = X0; x < X1; ) {
+    const w = 3 + Math.floor(rnd() * 4) * 3;
+    bars.push({ x, w, h: 0, seed: rnd() * 100, bright: rnd() < 0.18 });
+    x += w + 4 + Math.floor(rnd() * 3) * 3;
+  }
+  // a second, wider field of thin bars across the floor of the slide
+  for (let x = 120; x < X0 - 40; x += 11) {
+    bars.push({ x, w: 3, h: 0, seed: rnd() * 100, floor: true });
+  }
+
+  /* click ripples */
+  const ripples = [];
+  Stage.el.addEventListener('pointerdown', (e) => {
+    const p = Stage.toStage(e.clientX, e.clientY);
+    ripples.push({ x: p.x, t: 0 });
+    gsap.fromTo('#bar', { scaleX: 0.92 }, { scaleX: 1, duration: 0.8, ease: 'elastic.out(1, .4)' });
+  });
+
+  /* ---------- title letters lift near the pointer ---------- */
+  const bigChars = Fx.splitChars(document.getElementById('big'));
+  const kickerChars = Fx.splitChars(document.getElementById('kicker'));
+  const lift = bigChars.map(() => 0);
+  let centers = [];
+  function measure() {
+    centers = bigChars.map((c) => {
+      const r = c.getBoundingClientRect();
+      return Stage.toStage(r.left + r.width / 2, 0).x;
+    });
+  }
+  Stage.onResize(() => requestAnimationFrame(measure));
+
+  let introK = 0; // 0 -> 1 while the bars grow in
+
+  function pointerX(t) {
+    return Stage.idle(1800) ? 960 + Math.sin(t * 0.55) * 820 : Stage.pointer.x;
+  }
+
+  Stage.loop((dt, t) => {
+    const px = pointerX(t);
+    // letters
+    for (let i = 0; i < bigChars.length; i++) {
+      const d = Math.abs((centers[i] ?? 0) - px);
+      const target = -46 * Math.exp(-(d * d) / (2 * 110 * 110));
+      lift[i] += (target - lift[i]) * 0.14;
+      bigChars[i].style.transform = `translateY(${lift[i].toFixed(1)}px)`;
+    }
+    // ripples
+    for (const r of ripples) r.t += dt;
+    while (ripples.length && ripples[0].t > 3) ripples.shift();
+    draw(t, px);
+  });
+
+  function draw(t, px) {
+    const k = Stage.scale * Stage.dpr;
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    for (const b of bars) {
+      const cx = b.x + b.w / 2;
+      const n = Math.sin(t * 2.1 + b.seed) * 0.5 + Math.sin(t * 3.7 + b.seed * 2.3) * 0.3 + 0.8;
+      const d = Math.abs(cx - px);
+      const near = Math.exp(-(d * d) / (2 * 150 * 150));
+      let target = b.floor ? 10 + n * 14 + near * 190 : 140 + n * 70 + near * 300;
+      for (const r of ripples) {
+        const front = r.t * 900;
+        const dd = Math.abs(Math.abs(cx - r.x) - front);
+        target += 260 * Math.exp(-(dd * dd) / (2 * 60 * 60)) * Math.max(0, 1 - r.t / 2.2);
+      }
+      b.h += (target * introK - b.h) * 0.2;
+      const top = BASE - b.h;
+      const g = ctx.createLinearGradient(0, top, 0, BASE);
+      if (b.floor) {
+        g.addColorStop(0, 'rgba(255,31,90,0.9)');
+        g.addColorStop(1, 'rgba(187,38,73,0.15)');
+      } else if (b.bright) {
+        g.addColorStop(0, '#FFFFFF');
+        g.addColorStop(1, 'rgba(255,255,255,0.35)');
+      } else {
+        g.addColorStop(0, '#FF1F5A');
+        g.addColorStop(1, 'rgba(187,38,73,0.5)');
+      }
+      ctx.fillStyle = g;
+      ctx.fillRect(b.x, top, b.w, b.h);
+      // reflection
+      ctx.fillStyle = b.floor ? 'rgba(255,31,90,0.10)' : 'rgba(255,31,90,0.16)';
+      ctx.fillRect(b.x, BASE + 6, b.w, Math.min(70, b.h * 0.25));
+    }
+  }
+
+  /* ---------- intro ---------- */
+  Fx.grain(Stage.el, 0.06);
+  const k = { v: 0 };
+  Stage.onEnter(() => {
+    measure();
+    if (Stage.still) {
+      introK = 1;
+      for (let i = 0; i < 60; i++) Stage.advance(1 / 60);
+      document.querySelector('.hint').style.opacity = 0.8;
+      return;
+    }
+    introK = 0;
+    k.v = 0;
+    Fx.scramble(kickerChars, { duration: 0.8, delay: 0.1 });
+    Fx.scramble(bigChars, { duration: 1.2, delay: 0.25, spread: 0.8 }).then(measure);
+    gsap.timeline()
+      .fromTo('#bar', { scaleX: 0 }, { scaleX: 1, duration: 1.1, ease: 'expo.inOut' }, 0.6)
+      .fromTo('#lede', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.9, ease: 'expo.out' }, 1.2)
+      .fromTo(k, { v: 0 }, { v: 1, duration: 1.6, ease: 'power2.out', onUpdate: () => (introK = k.v) }, 0.4)
+      .fromTo('.hint', { opacity: 0 }, { opacity: 0.8, duration: 0.8 }, 2);
+  });
+})();
+</script>
+</body>
+</html>
