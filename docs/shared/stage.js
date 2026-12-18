@@ -85,6 +85,7 @@
   window.Stage = Stage;
   // scripts load at the end of <body>, so the stage element already exists
   Stage.el = document.querySelector('.stage');
+  if (Stage.still) document.documentElement.classList.add('is-still');
 
   function fit() {
     const vw = window.innerWidth;

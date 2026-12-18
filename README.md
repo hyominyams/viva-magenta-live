@@ -37,9 +37,21 @@ npm run serve    # http://localhost:5173
 
 URL 옵션: `?still` 인트로 없이 완성 화면(캡처용), `?nocursor` 기본 마우스 커서 사용.
 
+## PPTX 만들기
+
+```
+npm run serve     # 다른 창에서 켜 두기
+npm run capture   # Edge 헤드리스로 12장 완성 화면을 deck/captures/에 캡처
+npm run pptx      # deck/Viva-Magenta-Live.pptx 생성
+```
+
+슬라이드마다 그 장의 완성 화면이 전체 크기 그림으로 깔리고, 발표자 노트에 라이브 주소·조작법·멘트가 들어갑니다.
+Web Viewer를 연결하지 않았거나 막힌 PC에서는 이 정지 화면으로 발표할 수 있습니다.
+슬라이드 순서와 노트 문구는 `scripts/slides.mjs`에서 고칩니다.
+
 ## 구조
 
 - `docs/` — GitHub Pages로 배포되는 사이트 전체 (빌드 과정 없음)
   - `shared/` 공통 테마·화면 맞춤·효과·절차적 라즈베리
   - `vendor/` GSAP, Matter.js / `fonts/` Pretendard, Space Grotesk, JetBrains Mono (모두 OFL)
-- `scripts/` 라이브러리 복사, 로컬 서버
+- `scripts/` 라이브러리 복사, 로컬 서버, 캡처, PPTX 생성

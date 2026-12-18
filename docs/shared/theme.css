@@ -80,6 +80,8 @@ body.theme-noir    { --bg: var(--noir);  --fg: var(--white); --letterbox: var(--
   visibility: hidden; /* stage.js reveals it once fonts are ready */
 }
 .stage.is-ready { visibility: visible; }
+/* capture mode (?still): no half-finished transitions in screenshots */
+.is-still *, .is-still *::before, .is-still *::after { transition: none !important; }
 
 .layer { position: absolute; inset: 0; }
 canvas.layer { width: 1920px; height: 1080px; display: block; }
