@@ -208,7 +208,7 @@
     liquid.level = 0;
     result.classList.remove('is-full');
     progress.textContent = '0 / 4';
-    const tl = gsap.timeline();
+    const tl = Stage.introTimeline();
     Fx.headIn(tl, 0);
     tl.from('#tray', { scaleY: 0.6, opacity: 0, transformOrigin: '50% 50%', duration: 1, ease: 'expo.out' }, 0.2)
       .from('.card', { y: 80, opacity: 0, duration: 1, stagger: 0.1, ease: 'expo.out' }, 0.35)

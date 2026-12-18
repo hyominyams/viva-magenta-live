@@ -177,7 +177,7 @@
   Stage.onEnter(() => {
     tl.pause(0);
     current = -1;
-    const intro = gsap.timeline({ onComplete: () => !Stage.still && tl.play(0) });
+    const intro = Stage.introTimeline({ onComplete: () => !Stage.still && tl.play(0) });
     Fx.headIn(intro, 0);
     intro.from('.rail', { opacity: 0, duration: 0.8, stagger: 0.1 }, 0.3)
       .from(nodes.map((n) => n.body), { attr: { r: 0 }, duration: 0.9, stagger: 0.08, ease: 'back.out(1.7)' }, 0.3)

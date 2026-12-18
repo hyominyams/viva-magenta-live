@@ -124,7 +124,7 @@
   }
 
   function intro() {
-    const tl = gsap.timeline();
+    const tl = Stage.introTimeline();
     Fx.headIn(tl, 0);
     built.forEach((b, i) => {
       const at = 0.35 + i * 0.45;

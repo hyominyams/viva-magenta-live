@@ -148,7 +148,7 @@
   });
 
   Stage.onEnter(() => {
-    const tl = gsap.timeline();
+    const tl = Stage.introTimeline();
     Fx.headIn(tl, 0);
     items.forEach((it, i) => {
       tl.fromTo(it, { sx: 0, sy: 0 }, { sx: 1, sy: 1, duration: 1.3, ease: 'elastic.out(1, .45)' }, 0.3 + i * 0.12);

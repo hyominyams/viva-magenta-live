@@ -191,7 +191,7 @@
     k.v = 0;
     Fx.scramble(kickerChars, { duration: 0.8, delay: 0.1 });
     Fx.scramble(bigChars, { duration: 1.2, delay: 0.25, spread: 0.8 }).then(measure);
-    gsap.timeline()
+    Stage.introTimeline()
       .fromTo('#bar', { scaleX: 0 }, { scaleX: 1, duration: 1.1, ease: 'expo.inOut' }, 0.6)
       .fromTo('#lede', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.9, ease: 'expo.out' }, 1.2)
       .fromTo(k, { v: 0 }, { v: 1, duration: 1.6, ease: 'power2.out', onUpdate: () => (introK = k.v) }, 0.4)

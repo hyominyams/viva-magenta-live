@@ -68,6 +68,8 @@
   .row:hover .sweep { transform: scaleX(1); }
   .row:hover > :not(.sweep) { color: #fff; }
   .row:hover .num { transform: rotateX(360deg); }
+  /* while the intro animates the rows, CSS transitions would fight GSAP over transform */
+  .stage.is-intro .row > * { transition: none !important; }
   .row:hover .t { transform: translateX(14px); }
   .row:hover .d { opacity: .9; transform: translateX(22px); }
 
@@ -181,7 +183,8 @@
   });
 
   Stage.onEnter(() => {
-    const tl = gsap.timeline();
+    Stage.el.classList.add('is-intro');
+    const tl = Stage.introTimeline({ onComplete: () => Stage.el.classList.remove('is-intro') });
     tl.from('#sq', { scale: 0, rotate: -90, duration: 0.9, ease: 'back.out(1.8)' }, 0)
       .from('.toc-head h2, .toc-head small', { opacity: 0, x: -20, duration: 0.7, stagger: 0.08, ease: 'expo.out' }, 0.2)
       .from('.row', { opacity: 0, x: -60, duration: 0.9, stagger: 0.1, ease: 'expo.out' }, 0.35)

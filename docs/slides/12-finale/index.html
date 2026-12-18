@@ -193,7 +193,7 @@
 
   Stage.onEnter(() => {
     X = TX = 960;
-    const tl = gsap.timeline();
+    const tl = Stage.introTimeline();
     tl.from(contents, { opacity: 0, scale: 0.9, duration: 1.2, ease: 'expo.out' }, 0)
       .from('.sq', { rotate: -180, scale: 0, duration: 1.2, ease: 'back.out(1.6)' }, 0.1)
       .from('.thanks', { yPercent: 40, opacity: 0, duration: 1, ease: 'expo.out' }, 0.3)

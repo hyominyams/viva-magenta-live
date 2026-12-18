@@ -278,7 +278,7 @@
       return;
     }
     const rows = gsap.utils.toArray('.row');
-    gsap.timeline()
+    Stage.introTimeline()
       .from(rows, { xPercent: (i) => (i % 2 ? 30 : -30), opacity: 0, duration: 1.4, stagger: 0.08, ease: 'expo.out' }, 0)
       .fromTo(flash, { opacity: 0.6 }, { opacity: 0, duration: 0.8, ease: 'power2.out' }, 0)
       .from(['.slide-label', '.counter'], { opacity: 0, duration: 0.6 }, 0.6)

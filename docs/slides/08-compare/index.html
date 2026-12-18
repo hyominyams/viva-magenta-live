@@ -173,7 +173,7 @@
     board.classList.remove('is-chart');
     toggleText.textContent = '차트로 보기';
     apply(tableLayout(), false);
-    const tl = gsap.timeline();
+    const tl = Stage.introTimeline();
     Fx.headIn(tl, 0);
     tl.from([hFirst, ...hcells], { opacity: 0, y: -20, duration: 0.7, stagger: 0.06, ease: 'expo.out' }, 0.3)
       .from(rcells, { opacity: 0, x: -40, duration: 0.8, stagger: 0.08, ease: 'expo.out' }, 0.45)

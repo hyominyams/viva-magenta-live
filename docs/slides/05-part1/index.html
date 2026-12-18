@@ -160,7 +160,7 @@
   Stage.loop((dt, t) => draw(t));
 
   Stage.onEnter(() => {
-    const tl = gsap.timeline();
+    const tl = Stage.introTimeline();
     tl.fromTo('#panel', { clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)', duration: 1.1, ease: 'expo.inOut' }, 0)
       .fromTo(rv, { v: 0 }, { v: 1, duration: 1.6, ease: 'power2.out', onUpdate: () => (reveal = rv.v) }, 0.5)
       .fromTo('#frameRect', { strokeDashoffset: 460 }, { strokeDashoffset: 0, duration: 0.9, ease: 'power3.inOut' }, 0.8)

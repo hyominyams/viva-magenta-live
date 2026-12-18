@@ -17,6 +17,7 @@
   const readyFns = [];
   const enterFns = [];
   const loopFns = [];
+  let introTls = [];
   let isReady = false;
 
   const Stage = {
@@ -55,6 +56,14 @@
     loop(fn) {
       loopFns.push(fn);
     },
+    /** a GSAP timeline for an entrance. Before an entrance replays, the previous one is
+        finished first, so from()-tweens never take a half-played state as their end value
+        (PowerPoint can hide and show the page in the middle of an intro). */
+    introTimeline(vars) {
+      const tl = gsap.timeline(vars);
+      introTls.push(tl);
+      return tl;
+    },
     /** size a canvas for the current scale + DPR; returns a ctx that draws in stage px */
     fitCanvas(canvas, w = W, h = H) {
       const k = this.scale * this.dpr;
@@ -87,9 +96,18 @@
   Stage.el = document.querySelector('.stage');
   if (Stage.still) document.documentElement.classList.add('is-still');
 
+  let sized = false;
   function fit() {
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
+    let vw = window.innerWidth;
+    let vh = window.innerHeight;
+    // PowerPoint can create the page in a 0x0 box before the slide is shown:
+    // keep the last good size (or the design size) until a real one arrives
+    if (!vw || !vh) {
+      if (sized) return;
+      vw = W;
+      vh = H;
+    }
+    sized = true;
     const s = Math.min(vw / W, vh / H);
     Stage.scale = s;
     Stage.ox = (vw - W * s) / 2;
@@ -124,15 +142,26 @@
   /* ---------- the one animation loop ---------- */
   let last = performance.now();
   const t0 = last;
+  const failed = new Set();
   function frame(now) {
+    requestAnimationFrame(frame); // first, so one bad frame never stops the loop
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     if (dt > 0) Stage.fps += (1 / dt - Stage.fps) * 0.05;
     const P = Stage.pointer;
     P.vx *= 0.85;
     P.vy *= 0.85;
-    for (const fn of loopFns) fn(dt, (now - t0) / 1000);
-    requestAnimationFrame(frame);
+    const t = (now - t0) / 1000;
+    for (const fn of loopFns) {
+      try {
+        fn(dt, t);
+      } catch (err) {
+        if (!failed.has(fn)) {
+          failed.add(fn);
+          console.error('[stage] loop error (keeps running):', err);
+        }
+      }
+    }
   }
 
   /* ---------- hollow-square cursor ---------- */
@@ -171,15 +200,30 @@
     if (document.hidden) {
       hiddenAt = performance.now();
     } else if (hiddenAt && performance.now() - hiddenAt > 800) {
+      introTls.forEach((tl) => tl.progress(1).kill());
+      introTls = [];
       enterFns.forEach((fn) => fn({ first: false }));
     }
   });
+
+  /* ---------- moving to a screen with another pixel density ---------- */
+  function watchDpr() {
+    if (!window.matchMedia) return;
+    const mq = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+    const onChange = () => {
+      mq.removeEventListener('change', onChange);
+      fit();
+      watchDpr();
+    };
+    mq.addEventListener('change', onChange);
+  }
 
   /* ---------- boot ---------- */
   function boot() {
     Stage.el = Stage.el || document.querySelector('.stage');
     fit();
     window.addEventListener('resize', fit);
+    watchDpr();
     const fontsReady = document.fonts ? document.fonts.ready : Promise.resolve();
     const timeout = new Promise((r) => setTimeout(r, 2500));
     Promise.race([fontsReady, timeout]).then(() => {
