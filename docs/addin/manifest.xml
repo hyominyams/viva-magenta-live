@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Viva Magenta Live: a content add-in that shows one live slide page inside a PowerPoint slide.
+     Each inserted copy remembers its own page address in the document settings ("url"). -->
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+           xsi:type="ContentApp">
+  <Id>80d14b61-48f3-4b61-9733-09ddaca36feb</Id>
+  <Version>1.0.0.0</Version>
+  <ProviderName>Viva Magenta Live</ProviderName>
+  <DefaultLocale>ko-KR</DefaultLocale>
+  <DisplayName DefaultValue="Viva Magenta Live"/>
+  <Description DefaultValue="슬라이드 안에 인터랙티브 웹 슬라이드를 띄웁니다."/>
+  <IconUrl DefaultValue="https://hyominyams.github.io/viva-magenta-live/addin/icon-32.png"/>
+  <HighResolutionIconUrl DefaultValue="https://hyominyams.github.io/viva-magenta-live/addin/icon-64.png"/>
+  <SupportUrl DefaultValue="https://github.com/hyominyams/viva-magenta-live"/>
+  <AppDomains>
+    <AppDomain>https://hyominyams.github.io</AppDomain>
+  </AppDomains>
+  <Hosts>
+    <Host Name="Presentation"/>
+  </Hosts>
+  <DefaultSettings>
+    <SourceLocation DefaultValue="https://hyominyams.github.io/viva-magenta-live/addin/"/>
+    <RequestedWidth>960</RequestedWidth>
+    <RequestedHeight>540</RequestedHeight>
+  </DefaultSettings>
+  <Permissions>ReadDocument</Permissions>
+  <AllowSnapshot>true</AllowSnapshot>
+</OfficeApp>
