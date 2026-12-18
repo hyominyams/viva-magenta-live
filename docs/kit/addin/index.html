@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Slide — PowerPoint content add-in</title>
+<!--
+  Live Slide: a free PowerPoint content add-in that shows one web page inside a slide.
+  Each inserted copy keeps its own page address in the presentation (document setting "url"),
+  so one add-in serves every slide of every deck.
+
+  Page → PowerPoint messages (any origin):
+    parent.postMessage({ type: 'live-slide', action: 'next' }, '*')   // also 'prev'
+  Clicker / arrow keys pressed inside a same-origin page are handed to PowerPoint here.
+  Pages on another origin should post the message above from their own key handler
+  (the starter template in ../template does).
+-->
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #111; }
+  body { font: 14px/1.5 system-ui, -apple-system, 'Segoe UI', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; color: #222; }
+  #frame { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: none; background: #111; }
+  body.has-url #frame { display: block; }
+
+  #setup { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: #f4f4f6; padding: 5vmin; box-sizing: border-box; }
+  body.setup #setup { display: flex; }
+  #setup form { width: min(620px, 100%); }
+  #setup h1 { margin: 0 0 .2em; font-size: clamp(16px, 3.4vmin, 26px); }
+  #setup p { margin: 0 0 1em; color: #555; font-size: clamp(11px, 1.9vmin, 14px); }
+  #row { display: flex; gap: 8px; }
+  #url { flex: 1; min-width: 0; padding: 9px 11px; font: inherit; border: 1px solid #c9c9cf; border-radius: 6px; background: #fff; }
+  #setup button { padding: 9px 16px; font: inherit; font-weight: 700; color: #fff; background: #222; border: 0; border-radius: 6px; cursor: pointer; }
+  #cancel { margin-left: 8px; background: #888 !important; display: none; }
+  body.has-url #cancel { display: inline-block; }
+  #msg { margin-top: 8px; color: #c0392b; min-height: 1.5em; }
+
+  #change { position: fixed; top: 8px; left: 8px; z-index: 5; display: none; padding: 5px 9px; font: 700 12px/1 system-ui, sans-serif;
+            color: #fff; background: rgba(0,0,0,.72); border: 0; border-radius: 4px; cursor: pointer; opacity: 0; transition: opacity .2s; }
+  body.has-url.view-edit #change { display: block; }
+  body.view-edit:hover #change { opacity: 1; }
+</style>
+</head>
+<body>
+<iframe id="frame" title="Live slide" allow="autoplay; fullscreen; clipboard-read; clipboard-write"></iframe>
+<button id="change" type="button">주소 바꾸기</button>
+
+<section id="setup">
+  <form id="form">
+    <h1>Live Slide</h1>
+    <p>이 자리에 띄울 웹 페이지 주소를 넣으세요. 주소는 이 프레젠테이션 파일 안에 저장됩니다.</p>
+    <div id="row">
+      <input id="url" type="url" placeholder="https://..." autocomplete="off" required>
+      <button type="submit">열기</button>
+    </div>
+    <div><button id="cancel" type="button">닫기</button></div>
+    <div id="msg"></div>
+  </form>
+</section>
+
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<script>
+(function () {
+  'use strict';
+  var body = document.body;
+  var frame = document.getElementById('frame');
+  var input = document.getElementById('url');
+  var msg = document.getElementById('msg');
+  var inOffice = false;
+  var view = 'unknown';
+  var current = null;
+
+  document.getElementById('form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = input.value.trim();
+    if (!/^https:\/\//i.test(v)) { msg.textContent = 'https:// 로 시작하는 주소만 열 수 있어요.'; return; }
+    choose(v);
+  });
+  document.getElementById('cancel').addEventListener('click', function () { body.classList.remove('setup'); });
+  document.getElementById('change').addEventListener('click', openSetup);
+
+  function openSetup() {
+    msg.textContent = '';
+    input.value = current || '';
+    body.classList.add('setup');
+    input.focus();
+  }
+
+  function choose(url) {
+    show(url);
+    if (!inOffice) return;
+    var st = Office.context.document.settings;
+    st.set('url', url);
+    st.saveAsync(function (r) {
+      if (r.status !== Office.AsyncResultStatus.Succeeded) msg.textContent = '주소를 저장하지 못했어요: ' + r.error.message;
+    });
+  }
+
+  function show(url) {
+    current = url;
+    body.classList.add('has-url');
+    body.classList.remove('setup');
+    if (frame.getAttribute('src') !== url) frame.setAttribute('src', url);
+  }
+
+  function go(dir) {
+    if (!inOffice || view === 'edit') return;
+    Office.context.document.goToByIdAsync(dir === 'prev' ? Office.Index.Previous : Office.Index.Next,
+      Office.GoToType.Index, function () {});
+  }
+
+  // a page asks to move the show on (works across origins)
+  window.addEventListener('message', function (e) {
+    if (document.hidden || e.source !== frame.contentWindow || !e.data || e.data.type !== 'live-slide') return;
+    if (e.data.action === 'next' || e.data.action === 'prev') go(e.data.action);
+  });
+
+  // clicker / keyboard: after a click on the page, keys go to the page; hand them on
+  var NEXT = { PageDown: 1, ArrowRight: 1, ArrowDown: 1, ' ': 1, Enter: 1, n: 1, N: 1 };
+  var PREV = { PageUp: 1, ArrowLeft: 1, ArrowUp: 1, Backspace: 1, p: 1, P: 1 };
+  function onKey(e) {
+    if (!inOffice || view === 'edit') return;
+    var t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    var dir = NEXT[e.key] ? 'next' : PREV[e.key] ? 'prev' : null;
+    if (!dir) return;
+    e.preventDefault();
+    e.stopPropagation();
+    go(dir);
+  }
+  window.addEventListener('keydown', onKey, true);
+  frame.addEventListener('load', function () {
+    try { frame.contentWindow.addEventListener('keydown', onKey, true); } catch (err) { /* other origin: it posts messages instead */ }
+  });
+
+  function setView(v) {
+    view = v || 'unknown';
+    body.classList.toggle('view-edit', view === 'edit');
+  }
+
+  var param = new URLSearchParams(location.search).get('url');
+  Office.onReady(function (info) {
+    inOffice = !!(info && info.host);
+    var saved = inOffice ? Office.context.document.settings.get('url') : null;
+    if (inOffice) {
+      try {
+        Office.context.document.getActiveViewAsync(function (r) { if (r.status === Office.AsyncResultStatus.Succeeded) setView(r.value); });
+        Office.context.document.addHandlerAsync(Office.EventType.ActiveViewChanged, function (e) { setView(e.activeView); });
+      } catch (err) { setView('unknown'); }
+    } else {
+      setView('edit');
+    }
+    var url = saved || param;
+    if (url) show(url); else openSetup();
+  });
+})();
+</script>
+</body>
+</html>

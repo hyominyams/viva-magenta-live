@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live slide template</title>
+<!--
+  Starter page for one live slide. Copy this file per slide and replace the content part.
+  What the runtime below already takes care of (the things that break in PowerPoint):
+
+  - 1920x1080 design canvas scaled to whatever box PowerPoint gives (letterboxed)
+  - PowerPoint may load the page hidden or at 0x0 first: nothing is measured until it is visible
+  - one animation loop; an error in one frame never stops it
+  - the page may stay alive between slides: onEnter() runs again whenever it is shown again
+  - clicker / arrow keys inside the page are passed to PowerPoint (postMessage to the add-in)
+  - ?still      final state at once, for the fallback screenshot (embed.py --capture)
+  - ?rec=step   nothing moves on its own; window.__liveStep() advances exactly 1/60 s,
+                so tools/render_frames.mjs can record a perfectly smooth video
+  Animate with Live.loop((dt, t) => ...), CSS animations/transitions or GSAP; avoid
+  setTimeout/setInterval/Date.now for motion, they do not follow the recording clock.
+-->
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0E0E12; }
+  .stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden;
+           font-family: system-ui, -apple-system, 'Segoe UI', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; color: #F4F1EA; }
+
+  /* ---------- content (replace) ---------- */
+  .stage { background: radial-gradient(120% 90% at 20% 10%, #2B2440 0%, #0E0E12 60%); }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .title { position: absolute; left: 140px; top: 330px; margin: 0; font-size: 150px; line-height: 1.02; font-weight: 800; letter-spacing: -0.03em; }
+  .title span { display: inline-block; }
+  .sub { position: absolute; left: 146px; top: 690px; margin: 0; font-size: 38px; color: #B9B3C9; }
+  .hint { position: absolute; right: 120px; bottom: 90px; font-size: 26px; color: #8C86A0; }
+  .enter .title span { animation: rise .9s cubic-bezier(.2, .8, .2, 1) both; }
+  .enter .sub { animation: fade .8s .5s both; }
+  @keyframes rise { from { transform: translateY(80px) rotate(4deg); opacity: 0; } }
+  @keyframes fade { from { opacity: 0; } }
+  .still * { animation: none !important; transition: none !important; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <canvas id="fx"></canvas>
+  <h1 class="title" id="title"><span>살아 있는</span><br><span>슬라이드</span></h1>
+  <p class="sub">마우스를 움직이고, 클릭해 보세요.</p>
+  <div class="hint">Live Slide template</div>
+</div>
+
+<script>
+/* ---------- Live: tiny runtime (keep) ---------- */
+(function () {
+  'use strict';
+  var W = 1920, H = 1080;
+  var params = new URLSearchParams(location.search);
+  var MANUAL = params.get('rec') === 'step';
+  var stage = document.getElementById('stage');
+  var loops = [], enters = [], failed = [];
+  var simMs = 0, t0 = performance.now(), last = t0, hiddenAt = 0, started = false;
+  var Live = window.Live = {
+    W: W, H: H, stage: stage, scale: 1, ox: 0, oy: 0,
+    still: params.has('still'),
+    pointer: { x: W / 2, y: H / 2, down: false },
+    now: function () { return MANUAL ? simMs : performance.now() - t0; },     // ms
+    loop: function (fn) { loops.push(fn); },                                  // fn(dt s, t s)
+    onEnter: function (fn) { enters.push(fn); if (started) fn(); },           // first show + every re-show
+    toStage: function (cx, cy) { return { x: (cx - Live.ox) / Live.scale, y: (cy - Live.oy) / Live.scale }; },
+  };
+  if (Live.still) document.documentElement.classList.add('still');
+
+  function fit() {
+    var vw = innerWidth, vh = innerHeight;
+    if (!vw || !vh) return false;                       // hidden or 0x0: try again later
+    var s = Math.min(vw / W, vh / H);
+    Live.scale = s; Live.ox = (vw - W * s) / 2; Live.oy = (vh - H * s) / 2;
+    stage.style.transform = 'translate(' + Live.ox + 'px,' + Live.oy + 'px) scale(' + s + ')';
+    return true;
+  }
+  function enter() {
+    stage.classList.remove('enter'); void stage.offsetWidth; stage.classList.add('enter');  // replay CSS intros
+    enters.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } });
+    if (MANUAL) holdNew();
+  }
+  function start() {
+    if (started || document.hidden || !fit()) return;
+    started = true;
+    enter();
+    if (!MANUAL) requestAnimationFrame(frame);
+  }
+  function runLoops(dt, t) {
+    for (var i = 0; i < loops.length; i++) {
+      try { loops[i](dt, t); } catch (e) { if (failed.indexOf(loops[i]) < 0) { failed.push(loops[i]); console.error(e); } }
+    }
+  }
+  function frame(now) {
+    requestAnimationFrame(frame);                       // first, so one bad frame never stops the loop
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    runLoops(dt, (now - t0) / 1000);
+  }
+
+  // ?rec=step: one call = exactly 1/60 s, for GSAP, CSS animations and Live.loop alike
+  var seen = new WeakSet();
+  if (MANUAL && window.gsap) gsap.ticker.remove(gsap.updateRoot);
+  function holdNew() {                                  // new CSS animations wait for the next step
+    document.getAnimations().forEach(function (a) { if (!seen.has(a)) { seen.add(a); a.pause(); } });
+  }
+  window.__liveStep = function () {
+    simMs += 1000 / 60;
+    if (window.gsap) gsap.updateRoot(simMs / 1000);
+    document.getAnimations().forEach(function (a) {
+      if (!seen.has(a)) { seen.add(a); a.pause(); }
+      a.currentTime = (a.currentTime || 0) + 1000 / 60;
+    });
+    runLoops(1 / 60, simMs / 1000);
+    holdNew();
+  };
+  window.__liveReady = function () { return started; };
+
+  addEventListener('resize', function () { started ? fit() : start(); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { hiddenAt = performance.now(); return; }
+    if (!started) start();
+    else if (performance.now() - hiddenAt > 800) { fit(); enter(); }   // shown again: replay the entrance
+  });
+  addEventListener('pointermove', function (e) { var p = Live.toStage(e.clientX, e.clientY); Live.pointer.x = p.x; Live.pointer.y = p.y; });
+  addEventListener('pointerdown', function () { Live.pointer.down = true; });
+  addEventListener('pointerup', function () { Live.pointer.down = false; });
+
+  // clicker / keys pressed inside the page move the slide show (Live Slide add-in)
+  var NEXT = { PageDown: 1, ArrowRight: 1, ArrowDown: 1, ' ': 1, Enter: 1 };
+  var PREV = { PageUp: 1, ArrowLeft: 1, ArrowUp: 1, Backspace: 1 };
+  addEventListener('keydown', function (e) {
+    var action = NEXT[e.key] ? 'next' : PREV[e.key] ? 'prev' : null;
+    if (!action || parent === window) return;
+    e.preventDefault();
+    parent.postMessage({ type: 'live-slide', action: action }, '*');
+  });
+
+  (document.fonts ? document.fonts.ready : Promise.resolve()).then(start);
+  setTimeout(start, 1500);                              // fonts never settle in some hosts
+})();
+
+/* ---------- content (replace): particles that follow the pointer, burst on click ---------- */
+(function () {
+  var cv = document.getElementById('fx'), ctx = cv.getContext('2d');
+  cv.width = Live.W; cv.height = Live.H;
+  var dots = [];
+  for (var i = 0; i < 160; i++) dots.push({ x: Math.random() * 1920, y: Math.random() * 1080, vx: 0, vy: 0 });
+  Live.stage.addEventListener('pointerdown', function () {
+    dots.forEach(function (d) {
+      var a = Math.atan2(d.y - Live.pointer.y, d.x - Live.pointer.x);
+      d.vx += Math.cos(a) * 26; d.vy += Math.sin(a) * 26;
+    });
+  });
+  Live.loop(function (dt, t) {
+    var p = Live.pointer;
+    ctx.clearRect(0, 0, 1920, 1080);
+    dots.forEach(function (d, i) {
+      var tx = p.x + Math.cos(i * 2.4 + t * 0.6) * (120 + (i % 9) * 40);
+      var ty = p.y + Math.sin(i * 2.4 + t * 0.6) * (120 + (i % 9) * 40);
+      d.vx += (tx - d.x) * 0.9 * dt; d.vy += (ty - d.y) * 0.9 * dt;
+      d.vx *= Math.pow(0.12, dt); d.vy *= Math.pow(0.12, dt);
+      d.x += d.vx * dt * 60; d.y += d.vy * dt * 60;
+      ctx.fillStyle = i % 5 ? 'rgba(180,160,255,.55)' : '#FF5C8A';
+      ctx.fillRect(d.x - 4, d.y - 4, 8, 8);
+    });
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,13 +1,18 @@
 # Viva Magenta Live
 
-PowerPoint의 **Web Viewer** 추가 기능으로 슬라이드 안에 띄우는 인터랙티브 HTML 슬라이드입니다.
-슬라이드 한 장이 웹 페이지 한 개이고, 모든 페이지는 1920×1080 기준으로 디자인되어 Web Viewer 영역 크기에 맞춰 늘어나고 줄어듭니다.
+PowerPoint 슬라이드 안에 띄우는 인터랙티브 HTML 슬라이드입니다.
+슬라이드 한 장이 웹 페이지 한 개입니다. 모든 페이지는 1920×1080 기준으로 디자인되어, 슬라이드 위 웹 영역 크기에 맞춰 늘어나고 줄어듭니다.
+웹 화면은 유료 추가 기능 대신 이 저장소의 무료 추가 기능으로 띄웁니다.
+
+> **내 발표에도 쓰고 싶다면 → [Live Slide 키트](docs/kit/)**
+> 아무 PPTX에 웹 페이지를 넣는 범용 도구·템플릿·가이드를 모았습니다. 무료이고 Windows·Mac 어디서나 됩니다.
+> AI 에이전트용 지침([SKILL.md](docs/kit/SKILL.md))도 들어 있습니다.
 
 ## 슬라이드
 
 | 경로 | 내용 |
 |---|---|
-| `slides/00-check/` | Web Viewer 진단: 다시 불러오는지, 클리커 키, 초당 프레임 |
+| `slides/00-check/` | 웹 화면 진단: 다시 불러오는지, 클리커 키, 초당 프레임 |
 | `slides/01-cover/` | 표지: 물리엔진 라즈베리, 마우스로 밀기, 클릭하면 쏟아짐 |
 | `slides/02-raspberry/` | Noir 오프닝: 해독되는 제목, 마우스·클릭에 반응하는 바코드 이퀄라이저 |
 | `slides/03-ascii/` | 실시간 아스키 3D 라즈베리: 드래그 회전, 클릭 폭발 |
@@ -21,11 +26,17 @@ PowerPoint의 **Web Viewer** 추가 기능으로 슬라이드 안에 띄우는 �
 | `slides/11-impact/` | Noir 임팩트: 키네틱 타이포, 클릭하면 문장 전환 |
 | `slides/12-finale/` | 마무리: Classic ⇄ Noir 분할 슬라이더, 클릭하면 라즈베리 피날레 |
 
-## PowerPoint에 넣기
+## PowerPoint에서 보기
 
-1. **삽입 → 추가 기능 가져오기**에서 `Web Viewer`를 검색해 추가합니다.
-2. 슬라이드 주소(`https://…/slides/01-cover/`)를 입력하고, 영역을 슬라이드 전체 크기로 맞춥니다.
-3. 슬라이드쇼에서 확인합니다. 웹 영역을 클릭한 뒤 클리커가 안 먹으면 영역 밖을 한 번 클릭하세요.
+`deck/Viva-Magenta-Live.pptx`의 모든 장에는 이 덱 전용 추가 기능(`docs/addin`)이 들어 있습니다. Windows에서는 한 번만 설치하고 PowerPoint를 다시 여세요.
+설치는 현재 사용자 레지스트리에 등록하는 방식이라 관리자 권한이 필요 없습니다.
+
+```
+reg add "HKCU\Software\Microsoft\Office\16.0\WEF\Developer" /v 80d14b61-48f3-4b61-9733-09ddaca36feb /t REG_SZ /d "<이 저장소>\docs\addin\manifest.xml" /f
+```
+
+추가 기능이 없는 PC에서는 같은 자리에 각 장의 정지 화면이 보입니다.
+웹 화면을 클릭한 뒤에도 클리커·방향키는 다음/이전 장으로 넘어갑니다. Esc는 웹 화면 밖을 한 번 클릭한 뒤 누르세요.
 
 ## 로컬에서 보기
 
@@ -46,7 +57,7 @@ npm run pptx      # deck/Viva-Magenta-Live.pptx 생성
 ```
 
 슬라이드마다 그 장의 완성 화면이 전체 크기 그림으로 깔리고, 발표자 노트에 라이브 주소·조작법·멘트가 들어갑니다.
-Web Viewer를 연결하지 않았거나 막힌 PC에서는 이 정지 화면으로 발표할 수 있습니다.
+추가 기능이 없거나 막힌 PC에서는 이 정지 화면으로 발표할 수 있습니다.
 슬라이드 순서와 노트 문구는 `scripts/slides.mjs`에서 고칩니다.
 
 ## 구조
@@ -54,4 +65,5 @@ Web Viewer를 연결하지 않았거나 막힌 PC에서는 이 정지 화면으�
 - `docs/` — GitHub Pages로 배포되는 사이트 전체 (빌드 과정 없음)
   - `shared/` 공통 테마·화면 맞춤·효과·절차적 라즈베리
   - `vendor/` GSAP, Matter.js / `fonts/` Pretendard, Space Grotesk, JetBrains Mono (모두 OFL)
+  - `addin/` 이 덱 전용 콘텐츠 추가 기능 / `kit/` 누구나 쓰는 범용 Live Slide 키트
 - `scripts/` 라이브러리 복사, 로컬 서버, 캡처, PPTX 생성
