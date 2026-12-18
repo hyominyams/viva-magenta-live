@@ -52,7 +52,7 @@ const DECK = DEMO
     url: `${PAGES}/slides/${id}/?demo=${scene}&rec`,
     // fallback only: the page itself moves on at the end of its scene. With ?rec the
     // animation clock runs at the page's frame rate, so a scene can take longer than `sec`.
-    advance: sec > 0 ? sec * 3 + 5 : 0,
+    advance: sec > 0 ? sec * 6 + 10 : 0,
   }))
   : SLIDES.map((s) => ({ ...s, url: `${PAGES}/slides/${s.id}/` }));
 

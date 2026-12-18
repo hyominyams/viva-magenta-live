@@ -128,7 +128,7 @@
   //      slide-show keys are caught here (same origin) and handed to PowerPoint ----
   // ---- demo deck: a page in ?demo mode asks to move on when its scene has played ----
   window.addEventListener('message', function (e) {
-    if (!inOffice || view === 'edit' || e.source !== frame.contentWindow) return;
+    if (!inOffice || view === 'edit' || document.hidden || e.source !== frame.contentWindow) return;
     if (e.data && e.data.vml === 'next') {
       Office.context.document.goToByIdAsync(Office.Index.Next, Office.GoToType.Index, function () {});
     }

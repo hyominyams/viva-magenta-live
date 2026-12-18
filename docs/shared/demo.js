@@ -316,6 +316,8 @@
     const end = build(A, Stage);
     if (end > 0) {
       tl.call(() => {
+        // only the slide that is on screen may move the show on
+        if (document.hidden || !started) return;
         try { window.parent.postMessage({ vml: 'next' }, '*'); } catch (e) {}
       }, null, end);
     }
