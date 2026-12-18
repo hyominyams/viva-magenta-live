@@ -326,7 +326,7 @@
 
     /* ---------- frame stamp for rebuilding the recording (?rec) ---------- */
     let t0 = null;
-    if (Stage.rec) {
+    if (Stage.rec && !Stage.manual) {
       const mark = document.createElement('div');
       mark.className = 'demo-mark';
       const cells = [];
@@ -369,6 +369,6 @@
     });
     window.addEventListener('resize', () => setTimeout(start, 50));
     setTimeout(start, 50);
-    window.Demo = { tl, A, P, restart: () => { started = false; start(); } };
+    window.Demo = { tl, A, P, get started() { return started; }, restart: () => { started = false; start(); } };
   });
 })();

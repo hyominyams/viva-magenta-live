@@ -11,6 +11,8 @@
                           `ms` of real time (slow motion, so a slow screen pipeline still
                           shows every step); frames are numbered by demo.js and the
                           recording is rebuilt into smooth 60 fps
+               ?rec=step  nothing moves on its own: each Stage.step() is one 1/60 s frame
+                          (a headless browser renders the promo frame by frame)
    ========================================================================== */
 (function () {
   'use strict';
@@ -153,12 +155,14 @@
   // timeline and CSS transitions are stepped by hand on the same clock.
   const REC = params.has('rec');
   const REC_MS = Math.max(0, parseFloat(params.get('rec')) || 0); // real ms per step
+  const MANUAL = params.get('rec') === 'step';
   const STEP = 1000 / 60;
   let simMs = 0;
   let lastStep = -1e9;
   let frozen = false;
   Stage.freeze = () => (frozen = true); // stop drawing for good (a finished demo slide)
   Stage.rec = REC;
+  Stage.manual = MANUAL;
   Stage.now = () => (REC ? simMs : performance.now());
   let gsapBase = 0;
   const cssAnims = new WeakSet();
@@ -179,9 +183,41 @@
       }
     }
   }
+  function holdNewAnims() {
+    // transitions started during this step wait for the next one, not for the wall clock
+    if (!document.getAnimations) return;
+    for (const a of document.getAnimations()) {
+      if (!cssAnims.has(a)) {
+        cssAnims.add(a);
+        a.pause();
+      }
+    }
+  }
+  function runLoops(dt, t) {
+    const P = Stage.pointer;
+    P.vx *= 0.85;
+    P.vy *= 0.85;
+    for (const fn of loopFns) {
+      try {
+        fn(dt, t);
+      } catch (err) {
+        if (!failed.has(fn)) {
+          failed.add(fn);
+          console.error('[stage] loop error (keeps running):', err);
+        }
+      }
+    }
+  }
+  Stage.step = (n = 1) => {
+    for (let i = 0; i < n; i++) {
+      recStep();
+      runLoops(STEP / 1000, simMs / 1000);
+      holdNewAnims();
+    }
+  };
 
   function frame(now) {
-    if (frozen) return;
+    if (frozen || MANUAL) return;
     requestAnimationFrame(frame); // first, so one bad frame never stops the loop
     if (REC) {
       if (now - lastStep < REC_MS) return;
@@ -194,20 +230,7 @@
       recStep();
       dt = STEP / 1000;
     }
-    const P = Stage.pointer;
-    P.vx *= 0.85;
-    P.vy *= 0.85;
-    const t = REC ? simMs / 1000 : (now - t0) / 1000;
-    for (const fn of loopFns) {
-      try {
-        fn(dt, t);
-      } catch (err) {
-        if (!failed.has(fn)) {
-          failed.add(fn);
-          console.error('[stage] loop error (keeps running):', err);
-        }
-      }
-    }
+    runLoops(dt, REC ? simMs / 1000 : (now - t0) / 1000);
   }
 
   /* ---------- hollow-square cursor ---------- */

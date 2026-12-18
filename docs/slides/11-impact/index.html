@@ -207,23 +207,31 @@
   }
 
   /* ---------- glitch ---------- */
+  // 8 jolts, 38 ms apart, counted on the stage clock (so a frame-by-frame render keeps them)
   let nextGlitch = 3;
+  let glitchLeft = 0;
+  let glitchAcc = 0;
   function glitch() {
-    let n = 0;
-    const id = setInterval(() => {
-      n++;
+    glitchLeft = 8;
+    glitchAcc = 0.038;
+  }
+  function glitchTick(dt) {
+    if (!glitchLeft) return;
+    glitchAcc += dt;
+    while (glitchLeft && glitchAcc >= 0.038) {
+      glitchAcc -= 0.038;
+      glitchLeft--;
       headline.classList.add('is-glitch');
       const a = Math.random() * 80;
       const b = a + 10 + Math.random() * 30;
       headline.style.clipPath = Math.random() < 0.5 ? `inset(${a}% 0 ${100 - b}% 0)` : 'none';
       headline.style.transform = `translateY(-50%) translateX(${(Math.random() - 0.5) * 26}px)`;
-      if (n > 7) {
-        clearInterval(id);
+      if (!glitchLeft) {
         headline.classList.remove('is-glitch');
         headline.style.clipPath = 'none';
         headline.style.transform = '';
       }
-    }, 38);
+    }
   }
 
   /* ---------- click: flash, shockwave squares, next phrase ---------- */
@@ -253,6 +261,7 @@
   Stage.loop((dt, t) => {
     moveWall(dt);
     weights(t);
+    glitchTick(dt);
     if (!Stage.still) {
       nextGlitch -= dt;
       if (nextGlitch <= 0) {
