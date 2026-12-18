@@ -31,7 +31,7 @@ const out = path.join(root, 'deck', DEMO ? 'Viva-Magenta-Live-demo.pptx' : 'Viva
 const DEMO_SCENES = [
   ['demo-intro', 'intro', 6.1],
   ['01-cover', 'cover', 5.9],
-  ['06-process', 'process', 7.4],
+  ['06-process', 'process', 8.0],
   ['08-compare', 'compare', 3.6],
   ['10-venn', 'venn', 6.6],
   ['03-ascii', 'ascii', 4.9],

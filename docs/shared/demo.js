@@ -23,14 +23,17 @@
     border: 6px solid #FF1F5A; opacity: 0; }
   .demo-cap { z-index: 8000; left: 96px; top: auto; bottom: 92px; display: flex; flex-direction: column;
     align-items: flex-start; gap: 14px; }
-  .demo-cap.is-center { left: 0; right: 0; bottom: auto; top: 50%; align-items: center; transform: translateY(-50%); }
+  .demo-cap.is-center { left: 0; right: 0; bottom: auto; top: 50%; align-items: stretch; transform: translateY(-50%); }
+  .demo-cap.is-center .ln { padding: 46px 0 60px; text-align: center; }
+  .demo-cap.is-center .slab { transform-origin: 50% 50%; }
+  .demo-cap.is-center .slab::after { display: none; }
   .demo-cap .ln { position: relative; padding: 18px 40px 26px; overflow: hidden; }
   .demo-cap .slab { position: absolute; inset: 0; background: #0C0708; transform-origin: 0 50%; }
   .demo-cap .slab::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 14px; background: #FF1F5A; }
   .demo-cap .tx { position: relative; display: block; white-space: pre;
     font: 820 92px/1.12 'Pretendard Variable', Pretendard, 'Malgun Gothic', sans-serif;
     letter-spacing: -.035em; color: #fff; }
-  .demo-cap.is-center .tx { font-size: 150px; }
+  .demo-cap.is-center .tx { font-size: 190px; }
   .demo-cap .ch { display: inline-block; will-change: transform; }
   .demo-cap .hi { color: #FF1F5A; }
   `;
@@ -225,18 +228,18 @@
         return 5.9;
       },
       process(a) {
-        // each step animates ~1.1 s and ignores clicks meanwhile, so click every 1.25 s
+        // each step animates ~1.1-1.35 s and ignores clicks meanwhile, so click every 1.5 s
         a.caption(0.2, '*클릭*하고');
         a.show(0.5, 1500, 900);
         a.move(0.55, 980, 640, 0.55);
         a.click(1.2);
-        a.move(1.95, 1020, 600, 0.35);
-        a.click(2.5);
-        a.move(3.2, 990, 650, 0.35);
-        a.click(3.8);
-        a.move(4.55, 1450, 560, 0.5);
-        a.click(5.3);
-        return 7.4;
+        a.move(2.0, 1020, 600, 0.35);
+        a.click(2.7);
+        a.move(3.5, 990, 650, 0.35);
+        a.click(4.2);
+        a.move(5.0, 1450, 560, 0.5);
+        a.click(5.75);
+        return 8.0;
       },
       compare(a) {
         a.caption(0, '*클릭*하고', { instant: true });
