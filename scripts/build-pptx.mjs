@@ -1,12 +1,17 @@
 // Builds deck/Viva-Magenta-Live.pptx: one slide per live page, each showing the
 // page's finished state (deck/captures, from capture.mjs) as a full-bleed picture,
 // with the live URL, controls and talking points in the speaker notes.
-// Web Viewer frames are added on top of these pictures afterwards.
+// On top of each picture sits our own content add-in (docs/addin), already pointed at
+// that slide's page, so the slide is live in PowerPoint. The add-in is found through the
+// developer registry entry made by the install command in the README; where it is missing
+// or blocked, PowerPoint shows the picture instead.
 //
 // Optional: APPLY_THEME=<path to apply_theme.js> writes the palette into the deck theme.
+//           NO_ADDIN=1 builds the picture-only deck.
 import fs from 'node:fs';
 import path from 'node:path';
 import url from 'node:url';
+import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { SLIDES, PAGES } from './slides.mjs';
 
@@ -73,9 +78,9 @@ SLIDES.forEach((s, i) => {
   if (i === 0) {
     notes.push(
       '',
-      'Web Viewer 연결: 삽입 → 추가 기능 가져오기 → "Web Viewer"를 추가하고, 위 주소를 넣은 뒤 영역을 슬라이드 전체 크기로 맞추세요.',
-      '연결하지 않은 슬라이드나 Web Viewer가 막힌 PC에서는 이 정지 화면이 그대로 보입니다.',
-      '웹 영역을 클릭한 뒤 클리커가 안 먹으면 슬라이드 가장자리를 한 번 클릭하세요.'
+      '모든 장의 웹 슬라이드는 Viva Magenta Live 추가 기능으로 열립니다. 처음 쓰는 PC에서는 README의 설치 명령을 한 번 실행하고 PowerPoint를 다시 여세요.',
+      '추가 기능이 없거나 막힌 PC에서는 같은 자리에 정지 화면이 보입니다.',
+      '웹 화면을 클릭한 뒤에도 클리커·방향키·스페이스는 그대로 다음/이전 장으로 넘어갑니다. Esc만 웹 화면 밖을 한 번 클릭한 뒤 누르세요.'
     );
   }
   slide.addNotes(notes.join('\n'));
@@ -86,4 +91,65 @@ if (process.env.APPLY_THEME) {
   const { applyTheme } = require(process.env.APPLY_THEME);
   await applyTheme(out, THEME);
 }
+if (!process.env.NO_ADDIN) await embedAddin(out);
 console.log('wrote', out, (fs.statSync(out).size / 1048576).toFixed(1), 'MB');
+
+// ---------------------------------------------------------------------------
+// Live layer: one content add-in per slide, full slide size, with its page address
+// stored as the add-in's "url" setting and the capture as its snapshot/fallback.
+async function embedAddin(file) {
+  const ADDIN = { id: '80d14b61-48f3-4b61-9733-09ddaca36feb', version: '1.0.0.0' };
+  const CX = 12192000, CY = 6858000; // LAYOUT_WIDE in EMU
+  const NS_WE = 'http://schemas.microsoft.com/office/webextensions/webextension/2010/11';
+  const NS_R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const JSZip = require(require.resolve('jszip', { paths: [path.dirname(require.resolve('pptxgenjs'))] }));
+  const zip = await JSZip.loadAsync(fs.readFileSync(file));
+  const put = (name, data) => zip.file(name, data, { createFolders: false }); // no bare folder entries
+  let types = await zip.file('[Content_Types].xml').async('string');
+
+  for (let i = 0; i < SLIDES.length; i++) {
+    const n = i + 1, s = SLIDES[i];
+    const relsPath = `ppt/slides/_rels/slide${n}.xml.rels`, slidePath = `ppt/slides/slide${n}.xml`;
+    let rels = await zip.file(relsPath).async('string');
+    const img = rels.match(/Id="(rId\d+)" Type="[^"]*\/image" Target="\.\.\/media\/([^"]+)"/);
+    if (!img) throw new Error(`no capture picture on slide ${n}`);
+    const [, imgRid, imgFile] = img;
+    rels = rels.replace('</Relationships>',
+      `<Relationship Id="rIdLive" Type="http://schemas.microsoft.com/office/2011/relationships/webextension" Target="../webextensions/webextension${n}.xml"/></Relationships>`);
+    put(relsPath, rels);
+
+    const pageUrl = `${PAGES}/slides/${s.id}/`;
+    put(`ppt/webextensions/webextension${n}.xml`,
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n` +
+      `<we:webextension xmlns:we="${NS_WE}" xmlns:r="${NS_R}" id="{${crypto.randomUUID().toUpperCase()}}">` +
+      `<we:reference id="${ADDIN.id}" version="${ADDIN.version}" store="developer" storeType="Registry"/>` +
+      `<we:alternateReferences/>` +
+      `<we:properties><we:property name="url" value="${esc(JSON.stringify(pageUrl))}"/></we:properties>` +
+      `<we:bindings/><we:snapshot r:embed="rId1"/></we:webextension>`);
+    put(`ppt/webextensions/_rels/webextension${n}.xml.rels`,
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n` +
+      `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+      `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${imgFile}"/></Relationships>`);
+    types = types.replace('</Types>',
+      `<Override PartName="/ppt/webextensions/webextension${n}.xml" ContentType="application/vnd.ms-office.webextension+xml"/></Types>`);
+
+    let xml = await zip.file(slidePath).async('string');
+    const id = Math.max(...[...xml.matchAll(/<p:cNvPr id="(\d+)"/g)].map((m) => +m[1])) + 1;
+    const name = `Live ${s.id}`;
+    const xfrm = `<a:off x="0" y="0"/><a:ext cx="${CX}" cy="${CY}"/>`;
+    xml = xml.replace('</p:spTree>',
+      `<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">` +
+      `<mc:Choice xmlns:we="${NS_WE}" xmlns:pca="http://schemas.microsoft.com/office/powerpoint/2013/contentapp" Requires="we pca">` +
+      `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${id}" name="${name}" descr="${esc(s.alt)}"/>` +
+      `<p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>` +
+      `<p:xfrm>${xfrm}</p:xfrm><a:graphic><a:graphicData uri="${NS_WE}"><we:webextensionref r:id="rIdLive"/></a:graphicData></a:graphic>` +
+      `</p:graphicFrame></mc:Choice><mc:Fallback><p:pic><p:nvPicPr><p:cNvPr id="${id}" name="${name}" descr="${esc(s.alt)}"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>` +
+      `<p:blipFill><a:blip r:embed="${imgRid}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>` +
+      `<p:spPr><a:xfrm>${xfrm}</a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic></mc:Fallback></mc:AlternateContent>` +
+      `</p:spTree>`);
+    put(slidePath, xml);
+  }
+  put('[Content_Types].xml', types);
+  fs.writeFileSync(file, await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }));
+}
