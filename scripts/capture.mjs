@@ -14,7 +14,9 @@ const BASE = (process.env.BASE || 'http://localhost:5173').replace(/\/$/, '');
 const profile = path.join(os.tmpdir(), 'vml-capture-profile'); // never touch the user's Edge profile
 
 fs.mkdirSync(outDir, { recursive: true });
-for (const s of SLIDES) {
+// node scripts/capture.mjs [id ...]  — only those pages (e.g. demo-intro); default: every slide
+const ids = process.argv.slice(2);
+for (const s of ids.length ? ids.map((id) => ({ id })) : SLIDES) {
   const out = path.join(outDir, `${s.id}.png`);
   execFileSync(EDGE, [
     '--headless=new',

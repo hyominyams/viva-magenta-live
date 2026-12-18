@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Intro · 전통적인 PPT</title>
+<link rel="stylesheet" href="../../shared/theme.css">
+<style>
+  /* An ordinary default-theme slide... until it breaks. Video opener (?demo=intro). */
+  .stage { background: #fff; }
+  .ppt { position: absolute; inset: 0; background: #fff; color: #000; font-family: 'Malgun Gothic', sans-serif; }
+  .ppt .t { position: absolute; left: 128px; top: 96px; margin: 0; font: 400 66px/1.2 'Malgun Gothic', sans-serif; letter-spacing: -.01em; }
+  .ppt .b { position: absolute; left: 128px; top: 300px; width: 860px; margin: 0; padding: 0 0 0 44px; list-style: none;
+    font: 400 40px/1.6 'Malgun Gothic', sans-serif; }
+  .ppt .b > li { position: relative; }
+  .ppt .b > li::before { content: '•'; position: absolute; left: -40px; }
+  .ppt .b ul { margin: 0; padding: 0 0 0 50px; list-style: none; font-size: 32px; line-height: 1.55; color: #222; }
+  .ppt .b ul li { position: relative; }
+  .ppt .b ul li::before { content: '–'; position: absolute; left: -36px; }
+  .ppt .chart { position: absolute; left: 1080px; top: 290px; width: 720px; height: 560px; }
+  .ppt .chart h3 { margin: 0; text-align: center; font: 400 30px/1 'Malgun Gothic', sans-serif; color: #595959; }
+  .ppt .plot { position: absolute; left: 70px; right: 10px; top: 70px; bottom: 110px; border-bottom: 2px solid #BFBFBF; }
+  .ppt .grid { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid #D9D9D9; }
+  .ppt .grid span { position: absolute; left: -62px; top: -14px; width: 50px; text-align: right; font: 22px 'Malgun Gothic', sans-serif; color: #595959; }
+  .ppt .cat { position: absolute; bottom: 0; width: 25%; height: 100%; display: flex; justify-content: center; align-items: flex-end; gap: 6px; }
+  .ppt .cat i { display: block; width: 30px; transform-origin: 50% 100%; }
+  .ppt .cat b { position: absolute; bottom: -42px; font: 400 22px 'Malgun Gothic', sans-serif; color: #595959; }
+  .ppt .legend { position: absolute; left: 0; right: 0; bottom: 20px; display: flex; justify-content: center; gap: 36px;
+    font: 22px 'Malgun Gothic', sans-serif; color: #595959; }
+  .ppt .legend span::before { content: ''; display: inline-block; width: 16px; height: 16px; margin-right: 10px; background: var(--c); vertical-align: -1px; }
+  .ppt .num { position: absolute; right: 90px; bottom: 50px; font: 24px 'Malgun Gothic', sans-serif; color: #8C8C8C; }
+  .ppt .ch { display: inline-block; white-space: pre; }
+
+  .shake, .strip { position: absolute; inset: 0; pointer-events: none; }
+  .flood { position: absolute; left: 50%; top: 50%; width: 140px; height: 140px; margin: -70px 0 0 -70px; background: var(--magenta); transform: scale(0) rotate(45deg); }
+  .ring { position: absolute; left: 50%; top: 50%; width: 220px; height: 220px; margin: -110px 0 0 -110px; border: 18px solid #FF1F5A; transform: scale(0) rotate(45deg); }
+  .mark { position: absolute; left: 50%; top: 50%; display: flex; align-items: center; gap: 28px; opacity: 0;
+    font: 700 104px/1 var(--font-en); letter-spacing: -.02em; color: #fff; white-space: nowrap; }
+  .mark i { width: 76px; height: 76px; border: 16px solid #fff; display: block; }
+</style>
+</head>
+<body class="theme-classic">
+<div class="stage">
+  <div class="ppt" id="ppt">
+    <h1 class="t">2025년 하반기 업무 보고</h1>
+    <ul class="b">
+      <li>추진 배경 및 목적</li>
+      <li>주요 추진 실적
+        <ul><li>전년 대비 매출 12% 성장</li><li>신규 거래처 340곳 확보</li></ul>
+      </li>
+      <li>향후 추진 계획</li>
+      <li>건의 사항</li>
+    </ul>
+    <div class="chart">
+      <h3>분기별 실적</h3>
+      <div class="plot" id="plot"></div>
+      <div class="legend"><span style="--c:#4472C4">계열 1</span><span style="--c:#ED7D31">계열 2</span><span style="--c:#A5A5A5">계열 3</span></div>
+    </div>
+    <div class="num">2</div>
+  </div>
+  <div class="shake" id="shake"></div>
+  <div class="flood" id="flood"></div>
+  <div class="ring" id="ring"></div>
+  <div class="mark" id="mark"><i></i>Viva Magenta Live</div>
+</div>
+<script src="../../vendor/gsap.min.js"></script>
+<script src="../../shared/stage.js"></script>
+<script src="../../shared/fx.js"></script>
+<script>
+(() => {
+  'use strict';
+  const ppt = document.getElementById('ppt');
+
+  /* the clip-art chart */
+  const plot = document.getElementById('plot');
+  [0, 1, 2, 3, 4].forEach((v) => {
+    const g = document.createElement('div');
+    g.className = 'grid';
+    g.style.bottom = `${v * 25}%`;
+    g.innerHTML = `<span>${v * 50}</span>`;
+    plot.appendChild(g);
+  });
+  const DATA = [[86, 62, 44], [112, 70, 52], [96, 88, 60], [150, 104, 72]];
+  const COLORS = ['#4472C4', '#ED7D31', '#A5A5A5'];
+  const bars = [];
+  DATA.forEach((row, i) => {
+    const c = document.createElement('div');
+    c.className = 'cat';
+    c.style.left = `${i * 25}%`;
+    row.forEach((v, j) => {
+      const b = document.createElement('i');
+      b.style.height = `${(v / 200) * 100}%`;
+      b.style.background = COLORS[j];
+      c.appendChild(b);
+      bars.push(b);
+    });
+    c.insertAdjacentHTML('beforeend', `<b>${i + 1}분기</b>`);
+    plot.appendChild(c);
+  });
+
+  /* every character, for the decay into ASCII */
+  const chars = Fx.splitChars(ppt.querySelector('.t'))
+    .concat(...[...ppt.querySelectorAll('.b li')].map((li) => {
+      const own = [...li.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim());
+      return own.flatMap((n) => {
+        const w = document.createElement('span');
+        n.replaceWith(w);
+        w.textContent = n.textContent.trim();
+        return Fx.splitChars(w);
+      });
+    }));
+  const GLYPHS = '@#%&*+=-:.';
+
+  let strips = [];
+  function reset() {
+    strips.forEach((s) => s.remove());
+    strips = [];
+    chars.forEach((s) => { s.textContent = s.dataset.ch; s.style.color = ''; });
+    gsap.set(ppt, { clearProps: 'visibility' });
+    gsap.set(bars, { clearProps: 'transform' });
+    gsap.set('#shake', { x: 0 });
+    gsap.set('#flood', { scale: 0, rotate: 45 });
+    gsap.set('#ring', { scale: 0, rotate: 45, opacity: 1 });
+    gsap.set('#mark', { opacity: 0, xPercent: -50, yPercent: -50 });
+    Stage.el.style.background = '#fff';
+  }
+
+  function glitch(t) {
+    // horizontal slices of the slide jump sideways, a few flash inverted
+    const N = 12;
+    for (let i = 0; i < N; i++) {
+      const s = ppt.cloneNode(true);
+      s.removeAttribute('id');
+      s.classList.add('strip');
+      const y0 = (i / N) * 100, y1 = 100 - ((i + 1) / N) * 100;
+      s.style.clipPath = `inset(${y0}% 0 ${y1}% 0)`;
+      document.getElementById('shake').appendChild(s);
+      strips.push(s);
+    }
+    ppt.style.visibility = 'hidden';
+    strips.forEach((s, i) => {
+      for (let k = 0; k < 7; k++) {
+        const at = k * 0.085 + Math.random() * 0.03;
+        const big = Math.random() < 0.35;
+        t.set(s, {
+          x: (Math.random() - 0.5) * (big ? 360 : 90),
+          filter: Math.random() < 0.18 ? 'invert(1) hue-rotate(140deg)' : Math.random() < 0.2 ? 'saturate(4) hue-rotate(300deg)' : 'none',
+        }, at);
+      }
+      t.set(s, { x: 0, filter: 'none' }, 0.62);
+    });
+    t.fromTo('#shake', { x: -12 }, { x: 12, duration: 0.05, repeat: 9, yoyo: true, ease: 'none' }, 0);
+    t.set('#shake', { x: 0 }, 0.62);
+  }
+
+  Stage.onEnter(() => {
+    reset();
+    if (Stage.still) return; // the picture PowerPoint shows while loading = the plain slide
+    const tl = Stage.introTimeline();
+    // 0 – 3.2 s: an ordinary slide (the caption comes from demo mode)
+    tl.add(() => {
+      const g = gsap.timeline();
+      glitch(g);
+    }, 3.2);
+    // decay into characters
+    const decay = { p: 0 };
+    tl.to(decay, {
+      p: 1, duration: 0.75, ease: 'power1.in',
+      onUpdate: () => {
+        chars.forEach((s, i) => {
+          if (!s.dataset.ch.trim()) return;
+          if (((i * 0.6180339) % 1) < decay.p) {
+            s.textContent = GLYPHS[(Math.random() * GLYPHS.length) | 0];
+            s.style.color = decay.p > 0.5 ? '#BB2649' : '#000';
+          }
+        });
+      },
+    }, 3.85);
+    tl.add(() => {
+      strips.forEach((s) => s.remove());
+      strips = [];
+      ppt.style.visibility = '';
+    }, 3.85);
+    tl.to(bars, { scaleY: 0, duration: 0.5, stagger: { each: 0.02, from: 'random' }, ease: 'power3.in' }, 3.9);
+    // the square takes over
+    tl.to('#flood', { scale: 18, rotate: 0, duration: 0.75, ease: 'expo.in' }, 4.45)
+      .add(() => (Stage.el.style.background = 'var(--magenta)'), 5.2)
+      .fromTo('#ring', { scale: 0.2 }, { scale: 12, rotate: 0, duration: 0.8, ease: 'expo.in', immediateRender: false }, 4.95)
+      .to('#ring', { opacity: 0, duration: 0.15 }, 5.6)
+      .fromTo('#mark', { opacity: 0, scale: 0.7 }, { opacity: 1, scale: 1, duration: 0.6, ease: 'expo.out', immediateRender: false }, 5.3);
+  });
+})();
+</script>
+</body>
+</html>

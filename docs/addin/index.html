@@ -126,6 +126,14 @@
 
   // ---- clicker / keyboard: a click on the live page moves focus inside it, so
   //      slide-show keys are caught here (same origin) and handed to PowerPoint ----
+  // ---- demo deck: a page in ?demo mode asks to move on when its scene has played ----
+  window.addEventListener('message', function (e) {
+    if (!inOffice || view === 'edit' || e.source !== frame.contentWindow) return;
+    if (e.data && e.data.vml === 'next') {
+      Office.context.document.goToByIdAsync(Office.Index.Next, Office.GoToType.Index, function () {});
+    }
+  });
+
   var NEXT = { PageDown: 1, ArrowRight: 1, ArrowDown: 1, ' ': 1, Enter: 1, n: 1, N: 1 };
   var PREV = { PageUp: 1, ArrowLeft: 1, ArrowUp: 1, Backspace: 1, p: 1, P: 1 };
   function onKey(e) {

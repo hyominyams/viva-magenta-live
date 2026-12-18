@@ -8,6 +8,10 @@
 //
 // Optional: APPLY_THEME=<path to apply_theme.js> writes the palette into the deck theme.
 //           NO_ADDIN=1 builds the picture-only deck.
+//           DEMO=1 builds deck/Viva-Magenta-Live-demo.pptx, the self-running deck the promo
+//           video is recorded from: each page plays a scripted scene (?demo=<scene>, see
+//           docs/shared/demo.js) and asks PowerPoint for the next slide when it is done;
+//           slide timings are only a fallback.
 import fs from 'node:fs';
 import path from 'node:path';
 import url from 'node:url';
@@ -20,7 +24,35 @@ const pptxgen = require('pptxgenjs');
 
 const root = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
 const capDir = path.join(root, 'deck', 'captures');
-const out = path.join(root, 'deck', 'Viva-Magenta-Live.pptx');
+const DEMO = !!process.env.DEMO;
+const out = path.join(root, 'deck', DEMO ? 'Viva-Magenta-Live-demo.pptx' : 'Viva-Magenta-Live.pptx');
+
+// [page, scene, seconds the scene runs] — keep in step with docs/shared/demo.js
+const DEMO_SCENES = [
+  ['demo-intro', 'intro', 6.1],
+  ['01-cover', 'cover', 5.9],
+  ['06-process', 'process', 7.4],
+  ['08-compare', 'compare', 3.6],
+  ['10-venn', 'venn', 6.6],
+  ['03-ascii', 'ascii', 4.9],
+  ['07-growth', 'growth', 4.4],
+  ['11-impact', 'impact', 3.4],
+  ['02-raspberry', 'raspberry', 3.2],
+  ['12-finale', 'finale', 0],
+];
+const INTRO = {
+  id: 'demo-intro', section: 'Intro', title: '전통적인 PPT의 끝',
+  alt: '평범한 기본 테마 보고 슬라이드가 글리치로 부서지며 Viva Magenta 화면으로 바뀌는 오프닝',
+  how: '자동 재생', talk: '',
+};
+const DECK = DEMO
+  ? DEMO_SCENES.map(([id, scene, sec]) => ({
+    ...(SLIDES.find((s) => s.id === id) || INTRO),
+    section: 'Demo',
+    url: `${PAGES}/slides/${id}/?demo=${scene}`,
+    advance: sec > 0 ? sec + 4 : 0, // fallback only: the page itself moves on at the end of its scene
+  }))
+  : SLIDES.map((s) => ({ ...s, url: `${PAGES}/slides/${s.id}/` }));
 
 const THEME = {
   name: 'Viva Magenta Live',
@@ -59,7 +91,7 @@ pres.defineSlideMaster({
 });
 
 let section = null;
-SLIDES.forEach((s, i) => {
+DECK.forEach((s, i) => {
   const img = path.join(capDir, `${s.id}.png`);
   if (!fs.existsSync(img)) throw new Error(`missing capture ${img} — run: node scripts/capture.mjs`);
   if (s.section !== section) {
@@ -70,12 +102,15 @@ SLIDES.forEach((s, i) => {
   slide.addText(s.title, { placeholder: 'title' });
   slide.addImage({ path: img, x: 0, y: 0, w: W, h: H, altText: s.alt, objectName: `Live capture ${s.id}` });
 
-  const notes = [
-    `라이브 주소: ${PAGES}/slides/${s.id}/`,
+  const notes = DEMO ? [
+    `녹화용 데모 장면: ${s.url}`,
+    '장면이 끝나면 저절로 다음 장으로 넘어갑니다. 슬라이드쇼 중에는 마우스·키보드를 건드리지 마세요.',
+  ] : [
+    `라이브 주소: ${s.url}`,
     `조작: ${s.how}`,
     `멘트: ${s.talk}`,
   ];
-  if (i === 0) {
+  if (i === 0 && !DEMO) {
     notes.push(
       '',
       '모든 장의 웹 슬라이드는 Viva Magenta Live 추가 기능으로 열립니다. 처음 쓰는 PC에서는 README의 설치 명령을 한 번 실행하고 PowerPoint를 다시 여세요.',
@@ -108,8 +143,8 @@ async function embedAddin(file) {
   const put = (name, data) => zip.file(name, data, { createFolders: false }); // no bare folder entries
   let types = await zip.file('[Content_Types].xml').async('string');
 
-  for (let i = 0; i < SLIDES.length; i++) {
-    const n = i + 1, s = SLIDES[i];
+  for (let i = 0; i < DECK.length; i++) {
+    const n = i + 1, s = DECK[i];
     const relsPath = `ppt/slides/_rels/slide${n}.xml.rels`, slidePath = `ppt/slides/slide${n}.xml`;
     let rels = await zip.file(relsPath).async('string');
     const img = rels.match(/Id="(rId\d+)" Type="[^"]*\/image" Target="\.\.\/media\/([^"]+)"/);
@@ -119,7 +154,7 @@ async function embedAddin(file) {
       `<Relationship Id="rIdLive" Type="http://schemas.microsoft.com/office/2011/relationships/webextension" Target="../webextensions/webextension${n}.xml"/></Relationships>`);
     put(relsPath, rels);
 
-    const pageUrl = `${PAGES}/slides/${s.id}/`;
+    const pageUrl = s.url;
     put(`ppt/webextensions/webextension${n}.xml`,
       `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n` +
       `<we:webextension xmlns:we="${NS_WE}" xmlns:r="${NS_R}" id="{${crypto.randomUUID().toUpperCase()}}">` +
@@ -148,6 +183,10 @@ async function embedAddin(file) {
       `<p:blipFill><a:blip r:embed="${imgRid}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>` +
       `<p:spPr><a:xfrm>${xfrm}</a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic></mc:Fallback></mc:AlternateContent>` +
       `</p:spTree>`);
+    if (s.advance) {
+      if (!xml.includes('</p:clrMapOvr>') || xml.includes('<p:transition')) throw new Error(`cannot time slide ${n}`);
+      xml = xml.replace('</p:clrMapOvr>', `</p:clrMapOvr><p:transition advTm="${Math.round(s.advance * 1000)}"/>`);
+    }
     put(slidePath, xml);
   }
   put('[Content_Types].xml', types);

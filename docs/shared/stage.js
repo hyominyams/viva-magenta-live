@@ -6,6 +6,7 @@
 
    URL flags:  ?still     capture mode — intros jump to their end state
                ?nocursor  keep the system cursor
+               ?demo=x    play recorded-video scene x (shared/demo.js)
    ========================================================================== */
 (function () {
   'use strict';
@@ -196,13 +197,18 @@
 
   /* ---------- enter / re-enter ---------- */
   let hiddenAt = 0;
+  function reenter() {
+    introTls.forEach((tl) => tl.progress(1).kill());
+    introTls = [];
+    enterFns.forEach((fn) => fn({ first: false }));
+  }
+  /** play the entrance again from the start (used by demo mode) */
+  Stage.reenter = () => isReady && reenter();
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       hiddenAt = performance.now();
     } else if (hiddenAt && performance.now() - hiddenAt > 800) {
-      introTls.forEach((tl) => tl.progress(1).kill());
-      introTls = [];
-      enterFns.forEach((fn) => fn({ first: false }));
+      reenter();
     }
   });
 
@@ -236,6 +242,13 @@
       requestAnimationFrame(frame);
     });
   }
+  /* ---------- ?demo=<scene>: scripted cursor + captions for the promo video ---------- */
+  if (params.has('demo') && document.currentScript) {
+    const s = document.createElement('script');
+    s.src = new URL('demo.js', document.currentScript.src).href;
+    document.head.appendChild(s);
+  }
+
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 })();
