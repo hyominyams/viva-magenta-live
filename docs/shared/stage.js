@@ -1,0 +1,196 @@
+/* ==========================================================================
+   Stage — fixed 1920x1080 design canvas, scaled to fit the Web Viewer box.
+   Also: pointer tracking in stage coordinates, one shared animation loop,
+   the hollow-square cursor, and "enter" hooks for when a slide comes back
+   into view (in case PowerPoint keeps the page alive between slides).
+
+   URL flags:  ?still     capture mode — intros jump to their end state
+               ?nocursor  keep the system cursor
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  const W = 1920;
+  const H = 1080;
+  const params = new URLSearchParams(location.search);
+  const resizeFns = [];
+  const readyFns = [];
+  const enterFns = [];
+  const loopFns = [];
+  let isReady = false;
+
+  const Stage = {
+    W,
+    H,
+    el: null,
+    scale: 1,
+    ox: 0,
+    oy: 0,
+    dpr: Math.min(window.devicePixelRatio || 1, 2),
+    still: params.has('still'),
+    fps: 60,
+    cursor: { grow: false },
+    pointer: { x: W / 2, y: H / 2, vx: 0, vy: 0, inside: false, down: false, lastMove: -1e9 },
+
+    /** client (CSS px) -> stage px */
+    toStage(cx, cy) {
+      return { x: (cx - this.ox) / this.scale, y: (cy - this.oy) / this.scale };
+    },
+    /** fn(stage) now and on every resize */
+    onResize(fn) {
+      resizeFns.push(fn);
+      if (isReady) fn(this);
+    },
+    /** fn() once fonts are loaded and the stage is visible */
+    ready(fn) {
+      if (isReady) fn(this);
+      else readyFns.push(fn);
+    },
+    /** fn({ first }) on first show, and again whenever the page becomes visible after being hidden */
+    onEnter(fn) {
+      enterFns.push(fn);
+      if (isReady) fn({ first: true });
+    },
+    /** fn(dt seconds, t seconds) every animation frame */
+    loop(fn) {
+      loopFns.push(fn);
+    },
+    /** size a canvas for the current scale + DPR; returns a ctx that draws in stage px */
+    fitCanvas(canvas, w = W, h = H) {
+      const k = this.scale * this.dpr;
+      canvas.width = Math.max(1, Math.round(w * k));
+      canvas.height = Math.max(1, Math.round(h * k));
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(k, 0, 0, k, 0, 0);
+      return ctx;
+    },
+    /** true when nobody has touched the mouse for a while (autopilot time) */
+    idle(ms = 2500) {
+      return !this.pointer.inside || performance.now() - this.pointer.lastMove > ms;
+    },
+    /** debug: run the loop by hand (background tabs get no animation frames) */
+    advance(seconds = 1, fps = 60) {
+      const n = Math.round(seconds * fps);
+      for (let i = 0; i < n; i++) {
+        simT += 1 / fps;
+        for (const fn of loopFns) fn(1 / fps, simT);
+      }
+      if (window.gsap) {
+        gsap.ticker.lagSmoothing(0); // let GSAP catch up on the real time that passed
+        gsap.ticker.tick();
+      }
+    },
+  };
+  let simT = 0;
+  window.Stage = Stage;
+  // scripts load at the end of <body>, so the stage element already exists
+  Stage.el = document.querySelector('.stage');
+
+  function fit() {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const s = Math.min(vw / W, vh / H);
+    Stage.scale = s;
+    Stage.ox = (vw - W * s) / 2;
+    Stage.oy = (vh - H * s) / 2;
+    Stage.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    Stage.el.style.transform = `translate(${Stage.ox}px, ${Stage.oy}px) scale(${s})`;
+    resizeFns.forEach((fn) => fn(Stage));
+  }
+
+  /* ---------- pointer ---------- */
+  function move(e) {
+    const P = Stage.pointer;
+    const p = Stage.toStage(e.clientX, e.clientY);
+    P.vx = p.x - P.x;
+    P.vy = p.y - P.y;
+    P.x = p.x;
+    P.y = p.y;
+    P.inside = true;
+    P.lastMove = performance.now();
+  }
+  window.addEventListener('pointermove', move, { passive: true });
+  window.addEventListener('pointerdown', (e) => {
+    move(e);
+    Stage.pointer.down = true;
+  });
+  window.addEventListener('pointerup', () => (Stage.pointer.down = false));
+  window.addEventListener('mouseout', (e) => {
+    if (!e.relatedTarget) Stage.pointer.inside = false;
+  });
+  window.addEventListener('blur', () => (Stage.pointer.down = false));
+
+  /* ---------- the one animation loop ---------- */
+  let last = performance.now();
+  const t0 = last;
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (dt > 0) Stage.fps += (1 / dt - Stage.fps) * 0.05;
+    const P = Stage.pointer;
+    P.vx *= 0.85;
+    P.vy *= 0.85;
+    for (const fn of loopFns) fn(dt, (now - t0) / 1000);
+    requestAnimationFrame(frame);
+  }
+
+  /* ---------- hollow-square cursor ---------- */
+  function initCursor() {
+    if (params.has('nocursor') || Stage.still) return;
+    document.documentElement.classList.add('custom-cursor');
+    const c = document.createElement('div');
+    c.className = 'sq-cursor';
+    Stage.el.appendChild(c);
+    let x = Stage.pointer.x;
+    let y = Stage.pointer.y;
+    let rot = 0;
+    let hoverGrow = false;
+    window.addEventListener(
+      'pointerover',
+      (e) => (hoverGrow = !!(e.target.closest && e.target.closest('[data-cursor]'))),
+      { passive: true }
+    );
+    window.addEventListener('pointerdown', () => c.classList.add('is-down'));
+    window.addEventListener('pointerup', () => c.classList.remove('is-down'));
+    Stage.loop(() => {
+      const P = Stage.pointer;
+      x += (P.x - x) * 0.35;
+      y += (P.y - y) * 0.35;
+      const grow = hoverGrow || Stage.cursor.grow;
+      rot += ((grow ? 45 : 0) - rot) * 0.18;
+      c.classList.toggle('is-grow', grow);
+      c.classList.toggle('is-visible', P.inside);
+      c.style.transform = `translate(${x}px, ${y}px) rotate(${rot}deg)`;
+    });
+  }
+
+  /* ---------- enter / re-enter ---------- */
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      hiddenAt = performance.now();
+    } else if (hiddenAt && performance.now() - hiddenAt > 800) {
+      enterFns.forEach((fn) => fn({ first: false }));
+    }
+  });
+
+  /* ---------- boot ---------- */
+  function boot() {
+    Stage.el = Stage.el || document.querySelector('.stage');
+    fit();
+    window.addEventListener('resize', fit);
+    const fontsReady = document.fonts ? document.fonts.ready : Promise.resolve();
+    const timeout = new Promise((r) => setTimeout(r, 2500));
+    Promise.race([fontsReady, timeout]).then(() => {
+      isReady = true;
+      fit();
+      Stage.el.classList.add('is-ready');
+      initCursor();
+      readyFns.forEach((fn) => fn(Stage));
+      enterFns.forEach((fn) => fn({ first: true }));
+      requestAnimationFrame(frame);
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();

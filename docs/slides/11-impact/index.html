@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>11 · Impact</title>
+<link rel="stylesheet" href="../../shared/theme.css">
+<style>
+  .stage {
+    background:
+      radial-gradient(ellipse 60% 50% at 50% 50%, rgba(187, 38, 73, .16), rgba(12, 7, 8, 0) 70%),
+      var(--noir);
+  }
+
+  /* ---------- marquee wall ---------- */
+  .wall {
+    position: absolute;
+    left: -25%;
+    top: -12%;
+    width: 150%;
+    height: 124%;
+    transform: rotate(-7deg);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    z-index: 1;
+  }
+  .row { overflow: visible; white-space: nowrap; }
+  .track {
+    display: inline-block;
+    font: 700 196px/0.94 var(--font-en);
+    letter-spacing: -.02em;
+    text-transform: uppercase;
+    will-change: transform;
+  }
+  .row.outline .track {
+    color: transparent;
+    -webkit-text-stroke: 2px rgba(255, 31, 90, .38);
+  }
+  .row.fill .track { color: rgba(187, 38, 73, .26); }
+
+  /* ---------- headline ---------- */
+  .headline {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    text-align: center;
+    font-family: var(--font-ko);
+    font-size: 150px;
+    line-height: 1.1;
+    letter-spacing: -.045em;
+    color: #fff;
+    z-index: 10;
+    --scramble-color: var(--neon);
+    text-shadow: 0 10px 60px rgba(12, 7, 8, .9);
+  }
+  .headline .line { display: block; white-space: nowrap; }
+  .headline .accent { color: var(--acid); }
+  .headline .ch { font-weight: 200; }
+  .headline.is-glitch {
+    text-shadow: -9px 0 var(--neon), 9px 0 rgba(212, 255, 58, .75);
+  }
+
+  /* ---------- click fx ---------- */
+  .flash {
+    position: absolute;
+    inset: 0;
+    background: var(--neon);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 30;
+  }
+  .wave {
+    position: absolute;
+    width: 120px;
+    height: 120px;
+    margin: -60px 0 0 -60px;
+    border: 6px solid #fff;
+    pointer-events: none;
+    z-index: 31;
+  }
+  .counter {
+    position: absolute;
+    right: 72px;
+    top: 52px;
+    font: 700 20px/1 var(--font-mono);
+    letter-spacing: .1em;
+    color: rgba(255, 255, 255, .55);
+    z-index: 20;
+  }
+  .counter b { color: #fff; }
+  .stage .hint { color: rgba(255, 255, 255, .85); }
+  .stage .slide-credit { color: #fff; }
+</style>
+</head>
+<body class="theme-noir">
+<div class="stage">
+  <div class="wall" id="wall">
+    <div class="row outline"><div class="track">Viva Magenta ■ </div></div>
+    <div class="row fill"><div class="track">Live in PowerPoint ■ </div></div>
+    <div class="row outline"><div class="track">HTML · CSS · JS ■ </div></div>
+    <div class="row fill"><div class="track">No video. No tricks. ■ </div></div>
+    <div class="row outline"><div class="track">Viva Magenta ■ </div></div>
+  </div>
+
+  <div class="slide-label"><i></i>11 — Impact</div>
+  <div class="counter" id="counter"><b>01</b> / 04</div>
+
+  <div class="headline" id="headline"></div>
+
+  <div class="flash" id="flash"></div>
+  <div class="slide-credit">Viva Magenta Live</div>
+  <div class="hint"><i></i>클릭하면 문장이 바뀌어요 · 마우스를 글자 위로 움직여 보세요</div>
+</div>
+
+<script src="../../vendor/gsap.min.js"></script>
+<script src="../../shared/stage.js"></script>
+<script src="../../shared/fx.js"></script>
+<script>
+(function () {
+  'use strict';
+  const PHRASES = [
+    ['이 화면,', '전부 {PowerPoint} 안입니다'],
+    ['애니메이션은', '{코드}로 그립니다'],
+    ['클릭도, 드래그도', '{그대로} 됩니다'],
+    ['영상이 아니라', '{살아 있는} 웹입니다'],
+  ];
+  const headline = document.getElementById('headline');
+  const counter = document.getElementById('counter');
+  const flash = document.getElementById('flash');
+  let chars = [];
+  let phrase = 0;
+
+  /* ---------- headline ---------- */
+  function build(ix) {
+    headline.innerHTML = '';
+    for (const text of PHRASES[ix]) {
+      const line = document.createElement('span');
+      line.className = 'line';
+      text.split(/(\{[^}]+\})/).forEach((part) => {
+        if (!part) return;
+        if (part.startsWith('{')) {
+          const a = document.createElement('span');
+          a.className = 'accent';
+          a.textContent = part.slice(1, -1);
+          line.appendChild(a);
+        } else {
+          line.appendChild(document.createTextNode(part));
+        }
+      });
+      headline.appendChild(line);
+    }
+    chars = Fx.splitChars(headline).map((el) => ({ el, w: 200 }));
+    counter.innerHTML = `<b>${String(ix + 1).padStart(2, '0')}</b> / ${String(PHRASES.length).padStart(2, '0')}`;
+    return Fx.scramble(chars.map((c) => c.el), { duration: 0.9, spread: 0.55 });
+  }
+
+  /* weight follows the pointer (or an autopilot when nobody touches the mouse) */
+  function weights(t) {
+    let px, py;
+    if (Stage.idle(1800)) {
+      px = 960 + Math.sin(t * 0.8) * 720;
+      py = 540 + Math.sin(t * 1.9) * 110;
+    } else {
+      px = Stage.pointer.x;
+      py = Stage.pointer.y;
+    }
+    const rects = chars.map((c) => c.el.getBoundingClientRect());
+    for (let i = 0; i < chars.length; i++) {
+      const r = rects[i];
+      const p = Stage.toStage(r.left + r.width / 2, r.top + r.height / 2);
+      const d = Math.hypot(p.x - px, (p.y - py) * 1.3);
+      const target = 170 + 750 * Math.exp(-(d * d) / (2 * 210 * 210));
+      const c = chars[i];
+      c.w += (target - c.w) * 0.16;
+      c.el.style.fontWeight = c.w.toFixed(0);
+    }
+  }
+
+  /* ---------- marquee wall ---------- */
+  const tracks = [...document.querySelectorAll('.track')].map((el, i) => {
+    const unit = el.textContent;
+    el.textContent = unit.repeat(8);
+    return { el, x: -Math.random() * 800, dir: i % 2 ? 1 : -1, speed: 70 + i * 12, unitW: 0 };
+  });
+  function measureTracks() {
+    tracks.forEach((tr) => (tr.unitW = tr.el.offsetWidth / 8));
+  }
+  let boost = 0;
+  let skew = 0;
+  function moveWall(dt) {
+    const v = Stage.pointer.vx;
+    boost *= Math.pow(0.08, dt);
+    skew += (Fx.clamp(-v * 0.5, -14, 14) - skew) * 0.12;
+    const mult = 1 + Math.min(6, Math.abs(v) * 0.15) + boost;
+    for (const tr of tracks) {
+      tr.x += tr.dir * tr.speed * mult * dt;
+      if (tr.unitW) {
+        if (tr.x > 0) tr.x -= tr.unitW;
+        if (tr.x < -tr.unitW * 2) tr.x += tr.unitW;
+      }
+      tr.el.style.transform = `translateX(${tr.x}px) skewX(${skew}deg)`;
+    }
+  }
+
+  /* ---------- glitch ---------- */
+  let nextGlitch = 3;
+  function glitch() {
+    let n = 0;
+    const id = setInterval(() => {
+      n++;
+      headline.classList.add('is-glitch');
+      const a = Math.random() * 80;
+      const b = a + 10 + Math.random() * 30;
+      headline.style.clipPath = Math.random() < 0.5 ? `inset(${a}% 0 ${100 - b}% 0)` : 'none';
+      headline.style.transform = `translateY(-50%) translateX(${(Math.random() - 0.5) * 26}px)`;
+      if (n > 7) {
+        clearInterval(id);
+        headline.classList.remove('is-glitch');
+        headline.style.clipPath = 'none';
+        headline.style.transform = '';
+      }
+    }, 38);
+  }
+
+  /* ---------- click: flash, shockwave squares, next phrase ---------- */
+  let busy = false;
+  Stage.el.addEventListener('pointerdown', (e) => {
+    const p = Stage.toStage(e.clientX, e.clientY);
+    gsap.fromTo(flash, { opacity: 0.85 }, { opacity: 0, duration: 0.55, ease: 'power2.out' });
+    for (let i = 0; i < 3; i++) {
+      const w = document.createElement('div');
+      w.className = 'wave';
+      w.style.left = p.x + 'px';
+      w.style.top = p.y + 'px';
+      Stage.el.appendChild(w);
+      gsap.fromTo(w, { scale: 0.2, rotate: 0, opacity: 1 },
+        { scale: 9 + i * 3, rotate: 90 + i * 30, opacity: 0, duration: 1.1 + i * 0.15, delay: i * 0.07,
+          ease: 'expo.out', onComplete: () => w.remove() });
+    }
+    boost = 12;
+    glitch();
+    if (busy) return;
+    busy = true;
+    phrase = (phrase + 1) % PHRASES.length;
+    build(phrase).then(() => (busy = false));
+  });
+
+  /* ---------- loop ---------- */
+  Stage.loop((dt, t) => {
+    moveWall(dt);
+    weights(t);
+    if (!Stage.still) {
+      nextGlitch -= dt;
+      if (nextGlitch <= 0) {
+        glitch();
+        nextGlitch = 3.2 + Math.random() * 2.5;
+      }
+    }
+  });
+
+  /* ---------- intro ---------- */
+  Fx.grain(Stage.el, 0.07);
+  Stage.ready(measureTracks);
+  Stage.onResize(measureTracks);
+
+  Stage.onEnter(() => {
+    phrase = 0;
+    build(0);
+    if (Stage.still) {
+      moveWall(0);
+      weights(1.2);
+      for (let i = 0; i < 40; i++) weights(1.2);
+      document.querySelector('.hint').style.opacity = 0.8;
+      return;
+    }
+    const rows = gsap.utils.toArray('.row');
+    gsap.timeline()
+      .from(rows, { xPercent: (i) => (i % 2 ? 30 : -30), opacity: 0, duration: 1.4, stagger: 0.08, ease: 'expo.out' }, 0)
+      .fromTo(flash, { opacity: 0.6 }, { opacity: 0, duration: 0.8, ease: 'power2.out' }, 0)
+      .from(['.slide-label', '.counter'], { opacity: 0, duration: 0.6 }, 0.6)
+      .fromTo('.hint', { opacity: 0 }, { opacity: 0.8, duration: 0.8 }, 1.6);
+  });
+})();
+</script>
+</body>
+</html>

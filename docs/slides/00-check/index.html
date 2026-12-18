@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>00 · Web Viewer check</title>
+<link rel="stylesheet" href="../../shared/theme.css">
+<style>
+  .stage { background: var(--petal); }
+  h1 {
+    position: absolute;
+    left: 120px;
+    top: 120px;
+    margin: 0;
+    font: 800 72px/1.1 var(--font-ko);
+    letter-spacing: -.03em;
+    color: var(--magenta);
+  }
+  h1 small {
+    display: block;
+    margin-top: 14px;
+    font: 500 26px/1.4 var(--font-ko);
+    color: var(--ink);
+    opacity: .7;
+    letter-spacing: -.01em;
+  }
+  .grid {
+    position: absolute;
+    left: 120px;
+    top: 360px;
+    display: grid;
+    grid-template-columns: repeat(3, 380px);
+    gap: 24px;
+  }
+  .card {
+    background: #fff;
+    padding: 26px 30px;
+    min-height: 168px;
+    border-left: 10px solid var(--magenta);
+  }
+  .card .k {
+    font: 600 18px/1 var(--font-ko);
+    color: var(--magenta);
+    margin-bottom: 16px;
+  }
+  .card .v {
+    font: 700 40px/1.15 var(--font-mono);
+    color: var(--ink);
+    word-break: break-all;
+  }
+  .card .v.sm { font-size: 22px; line-height: 1.45; font-weight: 400; }
+  .spinner {
+    position: absolute;
+    right: 170px;
+    top: 150px;
+    width: 150px;
+    height: 150px;
+    border: 16px solid var(--magenta);
+    animation: spin 2s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .stage .hint { color: var(--ink); opacity: .8; }
+</style>
+</head>
+<body class="theme-classic">
+<div class="stage">
+  <div class="slide-label"><i></i>00 — Web Viewer check</div>
+  <h1>Web Viewer 진단<small>PowerPoint 슬라이드쇼에서 이 페이지가 어떻게 동작하는지 확인합니다</small></h1>
+  <div class="spinner" title="CSS 애니메이션"></div>
+
+  <div class="grid">
+    <div class="card"><div class="k">이 페이지를 불러온 횟수</div><div class="v" id="loads">-</div></div>
+    <div class="card"><div class="k">불러온 뒤 지난 시간</div><div class="v" id="since">0.0s</div></div>
+    <div class="card"><div class="k">초당 프레임 (JS)</div><div class="v" id="fps">-</div></div>
+    <div class="card"><div class="k">받은 키 입력 (클리커 테스트)</div><div class="v sm" id="keys">아직 없음</div></div>
+    <div class="card"><div class="k">마우스 위치 (1920×1080 기준)</div><div class="v" id="ptr">-</div></div>
+    <div class="card"><div class="k">화면 상태 변화</div><div class="v sm" id="vis">-</div></div>
+    <div class="card"><div class="k">표시 크기 · 배율</div><div class="v sm" id="size">-</div></div>
+    <div class="card"><div class="k">브라우저 엔진</div><div class="v sm" id="engine">-</div></div>
+    <div class="card"><div class="k">저장소 (localStorage)</div><div class="v sm" id="store">-</div></div>
+  </div>
+
+  <div class="hint"><i></i>슬라이드를 넘겼다 돌아오면 '불러온 횟수'와 '지난 시간'으로 새로고침 여부를 알 수 있어요</div>
+</div>
+
+<script src="../../shared/stage.js"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const t0 = performance.now();
+
+  // load counter: tells whether PowerPoint reloads the page when the slide comes back
+  try {
+    const n = Number(localStorage.getItem('vml-check-loads') || 0) + 1;
+    localStorage.setItem('vml-check-loads', String(n));
+    $('loads').textContent = n + '회';
+    $('store').textContent = '사용 가능';
+  } catch (e) {
+    $('loads').textContent = '알 수 없음';
+    $('store').textContent = '막혀 있음 (' + e.name + ')';
+  }
+
+  const ua = navigator.userAgent;
+  const engine = /Edg\//.test(ua) ? 'Edge (WebView2)' : /Chrome\//.test(ua) ? 'Chromium' : /Safari\//.test(ua) ? 'WebKit (Safari)' : 'Other';
+  $('engine').textContent = engine + (window.top !== window ? ' · iframe 안' : ' · 최상위 창');
+
+  const keys = [];
+  window.addEventListener('keydown', (e) => {
+    keys.unshift(e.key === ' ' ? 'Space' : e.key);
+    $('keys').textContent = keys.slice(0, 5).join(' · ');
+  });
+
+  const vis = [];
+  function logVis(what) {
+    const s = ((performance.now() - t0) / 1000).toFixed(1);
+    vis.unshift(`${s}s ${what}`);
+    $('vis').textContent = vis.slice(0, 3).join('\n');
+    $('vis').style.whiteSpace = 'pre-line';
+  }
+  logVis('처음 열림');
+  document.addEventListener('visibilitychange', () => logVis(document.hidden ? '숨겨짐' : '다시 보임'));
+  window.addEventListener('focus', () => logVis('포커스 받음'));
+  window.addEventListener('blur', () => logVis('포커스 잃음'));
+
+  Stage.onResize((s) => {
+    $('size').textContent = `${innerWidth}×${innerHeight}px · ×${s.scale.toFixed(2)} · DPR ${devicePixelRatio}`;
+  });
+
+  let acc = 0;
+  Stage.loop((dt) => {
+    $('since').textContent = ((performance.now() - t0) / 1000).toFixed(1) + 's';
+    acc += dt;
+    if (acc > 0.3) {
+      acc = 0;
+      $('fps').textContent = Math.round(Stage.fps);
+      const P = Stage.pointer;
+      $('ptr').textContent = P.inside ? `${Math.round(P.x)}, ${Math.round(P.y)}` : '밖';
+    }
+  });
+})();
+</script>
+</body>
+</html>

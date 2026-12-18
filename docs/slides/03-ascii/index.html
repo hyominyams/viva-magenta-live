@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>03 · Made of Characters</title>
+<link rel="stylesheet" href="../../shared/theme.css">
+<style>
+  .stage {
+    background:
+      radial-gradient(circle at 69% 52%, rgba(187, 38, 73, .20), rgba(187, 38, 73, 0) 42%),
+      var(--noir);
+  }
+  #ascii { z-index: 1; }
+
+  .copy {
+    position: absolute;
+    left: 120px;
+    top: 250px;
+    width: 640px;
+    z-index: 10;
+  }
+  .kicker {
+    margin: 0 0 30px;
+    font: 700 20px/1 var(--font-mono);
+    letter-spacing: .24em;
+    color: var(--neon);
+    --scramble-color: var(--neon);
+  }
+  .copy h2 {
+    margin: 0;
+    font: 800 96px/1.12 var(--font-ko);
+    letter-spacing: -.035em;
+    --scramble-color: var(--neon);
+  }
+  .copy h2 em {
+    font-style: normal;
+    color: var(--neon);
+  }
+  .copy .desc {
+    margin: 36px 0 0;
+    font: 400 25px/1.6 var(--font-ko);
+    color: rgba(255, 255, 255, .68);
+    letter-spacing: -.01em;
+  }
+  .copy .desc code {
+    font: 700 23px/1 var(--font-mono);
+    color: #fff;
+    background: rgba(255, 31, 90, .16);
+    padding: 3px 8px;
+  }
+  .stats {
+    display: flex;
+    gap: 56px;
+    margin-top: 52px;
+  }
+  .stats b {
+    display: block;
+    font: 700 58px/1 var(--font-mono);
+    letter-spacing: -.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .stats span {
+    display: block;
+    margin-top: 10px;
+    font: 500 18px/1 var(--font-ko);
+    color: rgba(255, 255, 255, .5);
+  }
+  .ramp {
+    margin-top: 48px;
+    font: 700 40px/1 var(--font-mono);
+    letter-spacing: .28em;
+    white-space: pre;
+  }
+  .stage .hint { color: rgba(255, 255, 255, .85); }
+  .stage .slide-credit { color: #fff; }
+</style>
+</head>
+<body class="theme-noir">
+<div class="stage">
+  <canvas class="layer" id="ascii"></canvas>
+
+  <div class="slide-label"><i></i>03 — ASCII</div>
+
+  <div class="copy">
+    <p class="kicker" id="kicker">MADE OF CHARACTERS</p>
+    <h2 id="title">이 라즈베리는<br>전부 <em>글자</em>입니다</h2>
+    <p class="desc" id="desc">3D로 그린 라즈베리를 매 프레임 글자로 바꿔 그립니다.
+      밝은 곳엔 <code>@ # %</code>, 어두운 곳엔 <code>. : -</code></p>
+    <div class="stats" id="stats">
+      <div><b id="nChars">0</b><span>지금 화면의 글자 수</span></div>
+      <div><b id="fps">60</b><span>초당 프레임</span></div>
+    </div>
+    <div class="ramp" id="ramp"></div>
+  </div>
+
+  <div class="slide-credit">Viva Magenta Live</div>
+  <div class="hint"><i></i>드래그하면 돌아가요 · 클릭하면 터져요 · 가까이 가면 글자가 흩어져요</div>
+</div>
+
+<script src="../../vendor/gsap.min.js"></script>
+<script src="../../shared/stage.js"></script>
+<script src="../../shared/fx.js"></script>
+<script src="../../shared/raspberry.js"></script>
+<script>
+(function () {
+  'use strict';
+  const W = Stage.W, H = Stage.H;
+  const CW = 10, CH = 17;                       // one character cell, in stage px
+  const COLS = Math.ceil(W / CW), ROWS = Math.ceil(H / CH), N = COLS * ROWS;
+  const SS = 2;                                 // supersampling of the hidden 3D render
+  const CHARS = ' .,:;~-=+*oxO#%@';
+  const NCH = CHARS.length;
+
+  /* ---------- colour ramps (atlas rows) ---------- */
+  function rampColors(stops, n) {
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const t = (i / (n - 1)) * (stops.length - 1);
+      const j = Math.min(stops.length - 2, Math.floor(t));
+      out.push(Fx.mix(stops[j], stops[j + 1], t - j));
+    }
+    return out;
+  }
+  const RED = rampColors(['#3A0614', '#8E1636', '#BB2649', '#FF1F5A', '#FF8FAB', '#FFE3EA'], 18);
+  const GREEN = rampColors(['#26380C', '#6F9A1E', '#D4FF3A', '#F1FFC4'], 8);
+  const FIELD = rampColors(['#240910', '#4A1222', '#8E1636', '#D0305C'], 8);
+  const ROW_RED = 0, ROW_GREEN = RED.length, ROW_FIELD = RED.length + GREEN.length;
+  const PALETTE = RED.concat(GREEN, FIELD);
+
+  /* ---------- canvases ---------- */
+  const canvas = document.getElementById('ascii');
+  let ctx;
+  const atlas = document.createElement('canvas');
+  let acw = CW, ach = CH;
+
+  function buildAtlas() {
+    const k = Stage.scale * Stage.dpr;
+    acw = Math.ceil(CW * k);
+    ach = Math.ceil(CH * k);
+    atlas.width = acw * NCH;
+    atlas.height = ach * PALETTE.length;
+    const a = atlas.getContext('2d');
+    a.clearRect(0, 0, atlas.width, atlas.height);
+    a.font = `700 ${16 * k}px "JetBrains Mono", monospace`;
+    a.textAlign = 'center';
+    a.textBaseline = 'middle';
+    PALETTE.forEach((col, row) => {
+      a.fillStyle = col;
+      for (let c = 1; c < NCH; c++) a.fillText(CHARS[c], c * acw + acw / 2, row * ach + ach / 2 + k);
+    });
+  }
+  Stage.onResize(() => {
+    ctx = Stage.fitCanvas(canvas);
+    buildAtlas();
+  });
+
+  const src = document.createElement('canvas');
+  src.width = COLS * SS;
+  src.height = ROWS * SS;
+  const sctx = src.getContext('2d', { willReadFrequently: true });
+
+  /* ---------- per-cell state ---------- */
+  const val = new Float32Array(N);
+  const green = new Uint8Array(N);
+  const ox = new Float32Array(N), oy = new Float32Array(N);
+  const vx = new Float32Array(N), vy = new Float32Array(N);
+  const reveal = new Float32Array(N);
+  const view = { cx: 1335, cy: 600, R: 270, yaw: 0.6, pitch: 0.32, explode: 0 };
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const d = Math.hypot((c * CW - view.cx) / 700, (r * CH - view.cy) / 520);
+      reveal[r * COLS + c] = 0.35 + d * 1.0 + Math.random() * 0.4;
+    }
+  }
+  const model = Raspberry.model(7);
+
+  function renderSource() {
+    sctx.setTransform(1, 0, 0, 1, 0, 0);
+    sctx.fillStyle = '#000';
+    sctx.fillRect(0, 0, src.width, src.height);
+    sctx.setTransform(SS / CW, 0, 0, SS / CH, 0, 0);
+    Raspberry.draw3d(sctx, model, view);
+    const d = sctx.getImageData(0, 0, src.width, src.height).data;
+    const sw = src.width;
+    const norm = 1 / (255 * SS * SS);
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        let R = 0, G = 0, B = 0;
+        for (let yy = 0; yy < SS; yy++) {
+          let p = ((r * SS + yy) * sw + c * SS) * 4;
+          for (let xx = 0; xx < SS; xx++, p += 4) {
+            R += d[p];
+            G += d[p + 1];
+            B += d[p + 2];
+          }
+        }
+        const i = r * COLS + c;
+        val[i] = Math.max(R, G, B) * norm;
+        green[i] = G > R * 1.05 ? 1 : 0;
+      }
+    }
+  }
+
+  /* ---------- interaction: drag to spin, click to explode ---------- */
+  let spin = 0.55;
+  let dragging = false, downX = 0, downY = 0, lastX = 0, lastY = 0, moved = 0;
+  Stage.el.addEventListener('pointerdown', (e) => {
+    const p = Stage.toStage(e.clientX, e.clientY);
+    dragging = true;
+    moved = 0;
+    downX = lastX = p.x;
+    downY = lastY = p.y;
+    Stage.cursor.grow = true;
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const p = Stage.toStage(e.clientX, e.clientY);
+    const dx = p.x - lastX, dy = p.y - lastY;
+    moved = Math.max(moved, Math.hypot(p.x - downX, p.y - downY));
+    view.yaw += dx * 0.008;
+    view.pitch = Fx.clamp(view.pitch + dy * 0.004, -0.9, 0.7);
+    spin = dx * 0.5;
+    lastX = p.x;
+    lastY = p.y;
+  });
+  window.addEventListener('pointerup', () => {
+    if (!dragging) return;
+    dragging = false;
+    Stage.cursor.grow = false;
+    if (moved < 8) explode(lastX, lastY);
+  });
+
+  function explode(px, py) {
+    gsap.killTweensOf(view, 'explode');
+    gsap.timeline()
+      .to(view, { explode: 1.25, duration: 0.32, ease: 'power3.out' })
+      .to(view, { explode: 0, duration: 1.6, ease: 'elastic.out(1, .35)' }, 0.45);
+    // shockwave through the character grid
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const i = r * COLS + c;
+        const dx = c * CW - px, dy = r * CH - py;
+        const d = Math.hypot(dx, dy) || 1;
+        if (d < 700) {
+          const k = (1 - d / 700) * 38;
+          vx[i] += (dx / d) * k;
+          vy[i] += (dy / d) * k;
+        }
+      }
+    }
+  }
+
+  /* ---------- draw ---------- */
+  let introT = 0;
+  let count = 0;
+  const RAD = 150, RAD2 = RAD * RAD, SPOT = 300, SPOT2 = SPOT * SPOT;
+
+  function draw(t) {
+    const k = Stage.scale * Stage.dpr;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const P = Stage.pointer;
+    const inside = P.inside && !Stage.still;
+    const px = P.x, py = P.y;
+    const fieldIn = Fx.clamp(introT / 1.6, 0, 1);
+    count = 0;
+
+    for (let r = 0; r < ROWS; r++) {
+      const y = r * CH;
+      for (let c = 0; c < COLS; c++) {
+        const i = r * COLS + c;
+        const x = c * CW;
+
+        // springy scatter around the pointer
+        if (inside) {
+          const dx = x + CW / 2 - px, dy = y + CH / 2 - py;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < RAD2) {
+            const d = Math.sqrt(d2) || 1;
+            const f = 1 - d / RAD;
+            const push = f * f * 7;
+            vx[i] += (dx / d) * push;
+            vy[i] += (dy / d) * push;
+          }
+        }
+        if (ox[i] !== 0 || oy[i] !== 0 || vx[i] !== 0 || vy[i] !== 0) {
+          vx[i] = (vx[i] - ox[i] * 0.1) * 0.8;
+          vy[i] = (vy[i] - oy[i] * 0.1) * 0.8;
+          ox[i] += vx[i];
+          oy[i] += vy[i];
+          if (Math.abs(ox[i]) + Math.abs(oy[i]) + Math.abs(vx[i]) + Math.abs(vy[i]) < 0.05) {
+            ox[i] = oy[i] = vx[i] = vy[i] = 0;
+          }
+        }
+        const energy = Math.min(1, (Math.abs(ox[i]) + Math.abs(oy[i])) / 50);
+
+        let ch, row;
+        const v = val[i];
+        if (v > 0.045) {
+          // the berry
+          if (introT < reveal[i]) {
+            if (introT < reveal[i] - 0.45) continue;
+            ch = 1 + ((Math.random() * (NCH - 1)) | 0);
+            row = ROW_FIELD + 3;
+          } else {
+            const lv = Math.pow(Fx.clamp((v - 0.045) / 0.8, 0, 1), 0.8);
+            ch = 1 + Math.min(NCH - 2, (lv * (NCH - 1)) | 0);
+            row = green[i]
+              ? ROW_GREEN + Math.min(GREEN.length - 1, (lv * GREEN.length) | 0)
+              : ROW_RED + Math.min(RED.length - 1, ((lv * 0.9 + energy * 0.5) * RED.length) | 0);
+          }
+        } else {
+          // the drifting field + flashlight under the pointer
+          const fx = c * 0.11, fy = r * 0.19;
+          const n = Math.sin(fx + t * 0.6) + Math.sin(fy * 1.3 - t * 0.45) + Math.sin((fx + fy) * 0.7 + t * 0.25);
+          let lvl = (n - 1.75) / 1.25;
+          if (inside) {
+            const dx = x - px, dy = y - py;
+            const d2 = dx * dx + dy * dy;
+            if (d2 < SPOT2) lvl = Math.max(lvl, (1 - Math.sqrt(d2) / SPOT) * 0.95 + n * 0.08);
+          }
+          if (x < 820) lvl *= 0.35 + 0.65 * Math.max(0, (x - 560) / 260);
+          lvl = lvl * fieldIn + energy * 0.6;
+          if (lvl <= 0.06) continue;
+          ch = 1 + Math.min(NCH - 2, (lvl * 6) | 0);
+          row = ROW_FIELD + Math.min(FIELD.length - 1, (lvl * FIELD.length) | 0);
+        }
+        ctx.drawImage(atlas, ch * acw, row * ach, acw, ach, (x + ox[i]) * k, (y + oy[i]) * k, acw, ach);
+        count++;
+      }
+    }
+  }
+
+  /* ---------- copy-side live stats ---------- */
+  const nCharsEl = document.getElementById('nChars');
+  const fpsEl = document.getElementById('fps');
+  let statT = 0;
+
+  const rampEl = document.getElementById('ramp');
+  CHARS.slice(1).split('').forEach((chr, ix) => {
+    const s = document.createElement('span');
+    s.textContent = chr;
+    s.style.color = RED[Math.round((ix / (NCH - 2)) * (RED.length - 1))];
+    rampEl.appendChild(s);
+  });
+
+  /* ---------- loop ---------- */
+  Stage.loop((dt, t) => {
+    introT += dt;
+    if (!dragging) spin += (0.55 - spin) * 0.03;
+    view.yaw += spin * dt;
+    if (!dragging) view.pitch += (0.32 + Math.sin(t * 0.7) * 0.1 - view.pitch) * 0.02;
+    view.cy = 600 + Math.sin(t * 1.3) * 10;
+    renderSource();
+    draw(t);
+    statT -= dt;
+    if (statT <= 0) {
+      statT = 0.25;
+      nCharsEl.textContent = count.toLocaleString('ko-KR');
+      fpsEl.textContent = Math.round(Stage.fps);
+    }
+  });
+
+  /* ---------- intro ---------- */
+  Fx.grain(Stage.el, 0.06);
+  const kickerChars = Fx.splitChars(document.getElementById('kicker'));
+  const titleChars = Fx.splitChars(document.getElementById('title'));
+
+  Stage.onEnter(() => {
+    if (Stage.still) {
+      introT = 99;
+      document.querySelector('.hint').style.opacity = 0.8;
+      renderSource();
+      draw(0);
+      nCharsEl.textContent = count.toLocaleString('ko-KR');
+      return;
+    }
+    introT = 0;
+    Fx.scramble(kickerChars, { duration: 0.9, delay: 0.1 });
+    Fx.scramble(titleChars, { duration: 1.3, delay: 0.35, spread: 0.7 });
+    gsap.timeline()
+      .fromTo('#desc', { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.8, ease: 'power2.out' }, 1.1)
+      .fromTo('#stats > div', { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.7, stagger: 0.1, ease: 'power2.out' }, 1.3)
+      .fromTo('#ramp span', { opacity: 0 }, { opacity: 1, duration: 0.05, stagger: 0.06 }, 1.5)
+      .fromTo('.hint', { opacity: 0 }, { opacity: 0.8, duration: 0.8 }, 2.2);
+  });
+})();
+</script>
+</body>
+</html>
