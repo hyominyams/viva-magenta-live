@@ -36,7 +36,11 @@
   .demo-cap.is-center .tx { font-size: 190px; }
   .demo-cap .ch { display: inline-block; will-change: transform; }
   .demo-cap .hi { color: #FF1F5A; }
+  .demo-mark { position: fixed; left: 0; bottom: 0; z-index: 2147483647; display: flex; pointer-events: none; }
+  .demo-mark i { width: 8px; height: 8px; display: block; }
   `;
+  // ?rec frame stamp, bottom-left, 8 px cells: [black][white][scene 4 bits][frame 14 bits]
+  const ORDER = ['intro', 'cover', 'process', 'compare', 'venn', 'ascii', 'growth', 'impact', 'raspberry', 'finale'];
 
   const ARROW = `<svg viewBox="0 0 46 62" xmlns="http://www.w3.org/2000/svg">
     <path d="M6 4 L6 50 L17 39.5 L25.5 58 L33 54.5 L24.6 36.6 L40 36.6 Z"
@@ -316,17 +320,43 @@
       }, null, end);
     }
 
+    /* ---------- frame stamp for rebuilding the recording (?rec) ---------- */
+    let t0 = null;
+    if (Stage.rec) {
+      const mark = document.createElement('div');
+      mark.className = 'demo-mark';
+      const cells = [];
+      for (let i = 0; i < 20; i++) cells.push(mark.appendChild(document.createElement('i')));
+      document.body.appendChild(mark);
+      const sceneNo = Math.max(0, ORDER.indexOf(scene));
+      Stage.loop(() => {
+        const bits = [];
+        if (t0 === null) {
+          bits.push(1, 0); // not started: inverted sync, ignored when rebuilding
+          for (let i = 0; i < 18; i++) bits.push(0);
+        } else {
+          const n = Math.round((Stage.now() - t0) / (1000 / 60)) & 0x3fff;
+          bits.push(0, 1);
+          for (let i = 3; i >= 0; i--) bits.push((sceneNo >> i) & 1);
+          for (let i = 13; i >= 0; i--) bits.push((n >> i) & 1);
+        }
+        bits.forEach((b, i) => (cells[i].style.background = b ? '#fff' : '#000'));
+      });
+    }
+
     /* ---------- start once the slide is really on screen ---------- */
     let started = false;
     function start() {
       if (started || document.hidden || !window.innerWidth || !window.innerHeight) return;
       started = true;
+      t0 = Stage.now();
       Stage.reenter(); // play the slide's own entrance in step with the scene
       tl.restart();
     }
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         started = false;
+        t0 = null;
         tl.pause(0);
         if (cap) cap.remove();
         cap = null;

@@ -7,6 +7,9 @@
    URL flags:  ?still     capture mode — intros jump to their end state
                ?nocursor  keep the system cursor
                ?demo=x    play recorded-video scene x (shared/demo.js)
+               ?rec       recording clock: every drawn frame is exactly 1/60 s of animation,
+                          however slowly the page renders, so a screen recording can be
+                          rebuilt into smooth 60 fps (frames are numbered by demo.js)
    ========================================================================== */
 (function () {
   'use strict';
@@ -76,7 +79,7 @@
     },
     /** true when nobody has touched the mouse for a while (autopilot time) */
     idle(ms = 2500) {
-      return !this.pointer.inside || performance.now() - this.pointer.lastMove > ms;
+      return !this.pointer.inside || this.now() - this.pointer.lastMove > ms;
     },
     /** debug: run the loop by hand (background tabs get no animation frames) */
     advance(seconds = 1, fps = 60) {
@@ -127,7 +130,7 @@
     P.x = p.x;
     P.y = p.y;
     P.inside = true;
-    P.lastMove = performance.now();
+    P.lastMove = Stage.now();
   }
   window.addEventListener('pointermove', move, { passive: true });
   window.addEventListener('pointerdown', (e) => {
@@ -144,15 +147,47 @@
   let last = performance.now();
   const t0 = last;
   const failed = new Set();
+
+  // ?rec: animation time only moves when a frame is drawn, 1/60 s per frame. GSAP's root
+  // timeline and CSS transitions are stepped by hand on the same clock.
+  const REC = params.has('rec');
+  const STEP = 1000 / 60;
+  let simMs = 0;
+  Stage.rec = REC;
+  Stage.now = () => (REC ? simMs : performance.now());
+  let gsapBase = 0;
+  const cssAnims = new WeakSet();
+  if (REC && window.gsap) {
+    gsap.ticker.remove(gsap.updateRoot);
+    gsapBase = gsap.ticker.time;
+  }
+  function recStep() {
+    simMs += STEP;
+    if (window.gsap) gsap.updateRoot(gsapBase + simMs / 1000);
+    if (document.getAnimations) {
+      for (const a of document.getAnimations()) {
+        if (!cssAnims.has(a)) {
+          cssAnims.add(a);
+          a.pause();
+        }
+        if (a.playState !== 'finished') a.currentTime = (a.currentTime || 0) + STEP;
+      }
+    }
+  }
+
   function frame(now) {
     requestAnimationFrame(frame); // first, so one bad frame never stops the loop
-    const dt = Math.min(0.05, (now - last) / 1000);
+    let dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     if (dt > 0) Stage.fps += (1 / dt - Stage.fps) * 0.05;
+    if (REC) {
+      recStep();
+      dt = STEP / 1000;
+    }
     const P = Stage.pointer;
     P.vx *= 0.85;
     P.vy *= 0.85;
-    const t = (now - t0) / 1000;
+    const t = REC ? simMs / 1000 : (now - t0) / 1000;
     for (const fn of loopFns) {
       try {
         fn(dt, t);

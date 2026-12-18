@@ -31,6 +31,9 @@
    * Wrap every character of el's text nodes in <span class="ch">, keeping
    * nested elements (e.g. <em>) intact. Returns the char spans in order.
    */
+  /** ms clock: the stage's (recording-aware) clock when there is one */
+  const clock = () => (window.Stage && Stage.now ? Stage.now() : performance.now());
+
   function splitChars(el) {
     const out = [];
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -76,9 +79,9 @@
       return Promise.resolve();
     }
     return new Promise((resolve) => {
-      const start = performance.now() + delay;
-      function frame(now) {
-        const t = now - start;
+      const start = clock() + delay;
+      function frame() {
+        const t = clock() - start;
         let pending = false;
         for (const it of items) {
           if (it.done) continue;
@@ -132,9 +135,9 @@
       return;
     }
     const from = opts.from ?? 0;
-    const start = performance.now() + (opts.delay ?? 0) * 1000;
-    function frame(now) {
-      const k = Math.min(1, Math.max(0, (now - start) / duration));
+    const start = clock() + (opts.delay ?? 0) * 1000;
+    function frame() {
+      const k = Math.min(1, Math.max(0, (clock() - start) / duration));
       const e = 1 - Math.pow(1 - k, 4);
       el.textContent = fmt(from + (to - from) * e);
       if (k < 1) requestAnimationFrame(frame);
