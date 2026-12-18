@@ -36,6 +36,8 @@ reg add "HKCU\Software\Microsoft\Office\16.0\WEF\Developer" /v 80d14b61-48f3-4b6
 ```
 
 추가 기능이 없는 PC에서는 같은 자리에 각 장의 정지 화면이 보입니다.
+다른 사람에게 줄 때는 `python scripts/share-zip.py`로 만든 `deck/Viva-Magenta-Live-share.zip`을 보냅니다.
+이 zip에는 PPTX, 더블클릭 설치 파일(Windows `install-windows.cmd`, Mac `install-mac.command`), 한글 안내문(`README.txt`)이 들어 있습니다.
 웹 화면을 클릭한 뒤에도 클리커·방향키는 다음/이전 장으로 넘어갑니다. Esc는 웹 화면 밖을 한 번 클릭한 뒤 누르세요.
 
 ## 로컬에서 보기
