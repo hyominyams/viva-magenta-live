@@ -7,9 +7,10 @@
    URL flags:  ?still     capture mode — intros jump to their end state
                ?nocursor  keep the system cursor
                ?demo=x    play recorded-video scene x (shared/demo.js)
-               ?rec       recording clock: every drawn frame is exactly 1/60 s of animation,
-                          however slowly the page renders, so a screen recording can be
-                          rebuilt into smooth 60 fps (frames are numbered by demo.js)
+               ?rec=ms    recording clock: animation moves 1/60 s per step, one step every
+                          `ms` of real time (slow motion, so a slow screen pipeline still
+                          shows every step); frames are numbered by demo.js and the
+                          recording is rebuilt into smooth 60 fps
    ========================================================================== */
 (function () {
   'use strict';
@@ -151,8 +152,12 @@
   // ?rec: animation time only moves when a frame is drawn, 1/60 s per frame. GSAP's root
   // timeline and CSS transitions are stepped by hand on the same clock.
   const REC = params.has('rec');
+  const REC_MS = Math.max(0, parseFloat(params.get('rec')) || 0); // real ms per step
   const STEP = 1000 / 60;
   let simMs = 0;
+  let lastStep = -1e9;
+  let frozen = false;
+  Stage.freeze = () => (frozen = true); // stop drawing for good (a finished demo slide)
   Stage.rec = REC;
   Stage.now = () => (REC ? simMs : performance.now());
   let gsapBase = 0;
@@ -176,7 +181,12 @@
   }
 
   function frame(now) {
+    if (frozen) return;
     requestAnimationFrame(frame); // first, so one bad frame never stops the loop
+    if (REC) {
+      if (now - lastStep < REC_MS) return;
+      lastStep = now;
+    }
     let dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     if (dt > 0) Stage.fps += (1 / dt - Stage.fps) * 0.05;

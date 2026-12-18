@@ -49,10 +49,10 @@ const DECK = DEMO
   ? DEMO_SCENES.map(([id, scene, sec]) => ({
     ...(SLIDES.find((s) => s.id === id) || INTRO),
     section: 'Demo',
-    url: `${PAGES}/slides/${id}/?demo=${scene}&rec`,
-    // fallback only: the page itself moves on at the end of its scene. With ?rec the
-    // animation clock runs at the page's frame rate, so a scene can take longer than `sec`.
-    advance: sec > 0 ? sec * 6 + 10 : 0,
+    url: `${PAGES}/slides/${id}/?demo=${scene}&rec=90`,
+    // fallback only: the page itself moves on at the end of its scene. With ?rec=90 the
+    // animation runs in slow motion (90 ms per 1/60 s step), so a scene takes about 5x `sec`.
+    advance: sec > 0 ? sec * 9 + 15 : 0,
   }))
   : SLIDES.map((s) => ({ ...s, url: `${PAGES}/slides/${s.id}/` }));
 

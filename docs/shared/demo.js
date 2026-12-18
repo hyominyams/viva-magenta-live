@@ -319,6 +319,8 @@
         // only the slide that is on screen may move the show on
         if (document.hidden || !started) return;
         try { window.parent.postMessage({ vml: 'next' }, '*'); } catch (e) {}
+        // PowerPoint may keep a finished slide alive: stop it so it costs nothing
+        if (Stage.freeze) setTimeout(Stage.freeze, 2500);
       }, null, end);
     }
 
